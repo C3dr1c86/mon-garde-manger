@@ -6,36 +6,47 @@ stock, dates de péremption, scan de code-barres et idées de recettes.
 Auto-hébergée avec Docker (PocketBase + SvelteKit), exposée via Cloudflare Tunnel.
 
 > Projet en cours de construction, jalon par jalon (voir `CLAUDE.md`).
-> Le guide de déploiement en production arrivera au jalon 6.
+> Le guide de déploiement en production (NAS + Docker) arrivera au jalon 6.
 
-## Développement
+## Développement sur le Mac (sans Docker)
 
-Prérequis : Docker Desktop.
+Prérequis : **Node.js 22 ou plus** (`node -v` pour vérifier, sinon l'installer depuis https://nodejs.org).
+
+Deux terminaux, à la racine du projet :
 
 ```bash
-docker compose -f docker-compose.dev.yml up --build
+# Terminal 1 : PocketBase (téléchargé automatiquement au premier lancement)
+./scripts/pocketbase-dev.sh
+```
+
+```bash
+# Terminal 2 : le frontend
+cd web
+npm install        # la première fois seulement
+npm run dev
 ```
 
 | Adresse | Rôle |
 |---|---|
-| http://localhost:5173 | l'application (serveur de dev Vite, rechargement à chaud) |
+| http://localhost:5173 | l'application (rechargement à chaud) |
 | http://localhost:8090/_/ | l'administration PocketBase |
 
-### Premier lancement : créer le compte administrateur PocketBase
+### Créer le compte administrateur PocketBase (une fois)
 
 ```bash
-docker compose -f docker-compose.dev.yml exec pocketbase \
-  /pb/pocketbase superuser upsert admin@exemple.fr 'UnMotDePasseSolide' --dir /pb/pb_data
+.bin/pocketbase superuser upsert ton@email.fr 'UnMotDePasseSolide' --dir data/pb_data
 ```
 
 Les données sont stockées dans `./data/` (ignoré par Git).
 
-### Sans Docker pour le frontend (facultatif)
+## Développement avec Docker (facultatif)
 
-Si PocketBase tourne déjà (via Docker), tu peux lancer le frontend directement sur le Mac :
+Sur une machine qui a Docker (Docker Desktop, ou le NAS) :
 
 ```bash
-cd web
-npm install
-npm run dev        # http://localhost:5173, l'API est redirigée vers http://127.0.0.1:8090
+docker compose -f docker-compose.dev.yml up --build
+docker compose -f docker-compose.dev.yml exec pocketbase \
+  /pb/pocketbase superuser upsert ton@email.fr 'UnMotDePasseSolide' --dir /pb/pb_data
 ```
+
+Les ports sont liés à `127.0.0.1` : l'app n'est accessible que depuis la machine elle-même.

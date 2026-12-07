@@ -46,6 +46,8 @@ mon-garde-manger/
 ├── CLAUDE.md, README.md
 ├── Dockerfile                 # étape « pocketbase » (+ build du frontend au jalon 6)
 ├── docker-compose.dev.yml     # dev : pocketbase + web (Vite)
+├── scripts/pocketbase-dev.sh  # PocketBase en dev sans Docker
+├── .bin/                      # (ignoré) binaire PocketBase local
 ├── data/                      # (ignoré) pb_data : base SQLite et fichiers
 ├── pocketbase/
 │   ├── pb_migrations/         # schéma des collections, versionné
@@ -108,18 +110,19 @@ Jalons :
 
 ## Commandes utiles
 
-```bash
-# Développement (app : http://localhost:5173, admin : http://localhost:8090/_/)
-docker compose -f docker-compose.dev.yml up --build
-docker compose -f docker-compose.dev.yml down
+Environnement de Cédric : **Mac sans Docker** pour développer ; **Docker sur NAS Ugreen** (déjà avec cloudflared) pour la production.
 
-# Créer / mettre à jour le compte administrateur PocketBase
+```bash
+# Développement sur le Mac, sans Docker (app : http://localhost:5173, admin : http://localhost:8090/_/)
+./scripts/pocketbase-dev.sh                      # terminal 1 : PocketBase (binaire local dans .bin/)
+cd web && npm install && npm run dev             # terminal 2 : frontend Vite
+.bin/pocketbase superuser upsert admin@exemple.fr 'MotDePasse' --dir data/pb_data
+cd web && npm run build                          # build statique dans web/build
+
+# Développement avec Docker (machine équipée de Docker)
+docker compose -f docker-compose.dev.yml up --build
 docker compose -f docker-compose.dev.yml exec pocketbase \
   /pb/pocketbase superuser upsert admin@exemple.fr 'MotDePasse' --dir /pb/pb_data
-
-# Frontend seul, sur la machine (PocketBase doit tourner)
-cd web && npm install && npm run dev
-cd web && npm run build          # build statique dans web/build
 
 # Production (jalon 6)
 docker compose up -d --build
@@ -136,6 +139,7 @@ docker compose logs -f
 - **Hors ligne = consultation seule** du dernier stock chargé (pas de synchronisation d'écritures).
 - **IA : API Anthropic (Claude)**, modèle configurable dans `.env`.
 - **PocketBase v0.40.6 épinglée** dans le `Dockerfile` (`ARG PB_VERSION`).
-- **Dev** : ports liés à `127.0.0.1` uniquement ; `node_modules` du conteneur dans un volume anonyme (binaires Linux et macOS différents).
+- **Dev sur le Mac sans Docker** (`scripts/pocketbase-dev.sh`) : PocketBase est un simple binaire ; le script lit la version dans le `Dockerfile` pour rester aligné avec la prod. La cible de production est le NAS Ugreen (Docker + cloudflared).
+- **Dev Docker** : ports liés à `127.0.0.1` uniquement ; `node_modules` du conteneur dans un volume anonyme (binaires Linux et macOS différents).
 - **Caméra et HTTPS** : `getUserMedia` exige HTTPS (sauf `localhost`). Le test du scanner sur téléphone (jalon 4) nécessitera du HTTPS en dev.
 - À traiter au jalon 8 : restreindre `--origins` (CORS, `*` par défaut), vérifier la somme de contrôle du binaire PocketBase, exécuter le conteneur sans root.

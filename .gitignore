@@ -14,3 +14,6 @@ web/.svelte-kit/
 # Système
 .DS_Store
 Thumbs.db
+
+# Binaire PocketBase local (scripts/pocketbase-dev.sh)
+/.bin/
