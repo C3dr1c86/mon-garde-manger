@@ -61,3 +61,56 @@ button,
 	font-weight: 600;
 	cursor: pointer;
 }
+
+button:disabled {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+
+/* Carte : bloc blanc encadré */
+.carte {
+	padding: 1rem;
+	margin-block: 1rem;
+	border: 1px solid var(--couleur-bordure);
+	border-radius: var(--rayon);
+	background: var(--couleur-surface);
+}
+.carte > :first-child {
+	margin-top: 0;
+}
+.carte > :last-child {
+	margin-bottom: 0;
+}
+
+/* Champ de formulaire : libellé visible au-dessus du champ (jamais un simple placeholder) */
+.champ {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	margin-bottom: 1rem;
+}
+.champ label {
+	font-weight: 600;
+}
+input,
+select,
+textarea {
+	min-height: var(--cible-tactile);
+	padding: 0.5rem 0.75rem;
+	border: 1px solid #767670; /* contraste ≥ 3:1 pour les bordures de champs */
+	border-radius: 8px;
+	background: #fff;
+	color: var(--couleur-texte);
+	/* 16 px minimum : évite le zoom automatique de Safari sur iPhone */
+	font: inherit;
+	font-size: max(1rem, 16px);
+}
+
+.message-erreur {
+	padding: 0.75rem 1rem;
+	border-radius: 8px;
+	border-left: 4px solid var(--couleur-perime);
+	background: #fdecea;
+	color: var(--couleur-perime);
+	font-weight: 600;
+}

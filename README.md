@@ -39,6 +39,14 @@ npm run dev
 
 Les données sont stockées dans `./data/` (ignoré par Git).
 
+### Créer les comptes de la famille
+
+L'inscription publique est désactivée : c'est l'administrateur qui crée les comptes.
+
+1. Ouvre http://localhost:8090/_/ et connecte-toi en administrateur.
+2. Collection **users** → **New record**.
+3. Renseigne e-mail, mot de passe (8 caractères minimum), nom, coche **verified**, puis enregistre.
+
 ## Développement avec Docker (facultatif)
 
 Sur une machine qui a Docker (Docker Desktop, ou le NAS) :

@@ -56,7 +56,12 @@ mon-garde-manger/
     └── src/
         ├── app.html, app.css  # page HTML (lang="fr") et styles globaux
         ├── lib/pocketbase.js  # client PocketBase unique
-        └── routes/            # pages
+        ├── lib/session.svelte.js  # état de connexion réactif (connecter, deconnecter, rafraichirSession)
+        └── routes/
+            ├── +layout.js     # SPA (ssr = false) + garde de route → /connexion
+            ├── +layout.svelte # en-tête, déconnexion, rafraîchissement du jeton au démarrage
+            ├── +page.svelte   # accueil
+            └── connexion/     # page de connexion
 ```
 
 Conventions frontend : JavaScript (pas TypeScript), imports internes via `#lib/...`, Svelte 5 en mode runes (`$state`, `$props`…), textes et noms de variables métier en français.
@@ -118,6 +123,7 @@ Environnement de Cédric : **Mac sans Docker** pour développer ; **Docker sur N
 cd web && npm install && npm run dev             # terminal 2 : frontend Vite
 .bin/pocketbase superuser upsert admin@exemple.fr 'MotDePasse' --dir data/pb_data
 cd web && npm run build                          # build statique dans web/build
+# Comptes de la famille : admin → collection « users » → « New record » (cocher « verified »)
 
 # Développement avec Docker (machine équipée de Docker)
 docker compose -f docker-compose.dev.yml up --build
@@ -134,6 +140,10 @@ docker compose logs -f
 - **Un seul conteneur applicatif** (PocketBase sert l'API, l'admin et le frontend statique) : une seule origine, pas de CORS, un seul nom d'hôte dans le tunnel.
 - **SPA plutôt que SSR** : app privée derrière une connexion, donc pas besoin de référencement ; une app statique fonctionne mieux hors ligne.
 - **Code serveur dans les hooks PocketBase** : la clé IA et le User-Agent Open Food Facts restent côté serveur, sans conteneur Node supplémentaire.
+- **Schéma = migrations JS** (`pocketbase/pb_migrations/`) : ne pas modifier le schéma dans l'admin sans créer la migration correspondante. Règle d'accès commune : `@request.auth.id != "" && @request.auth.collectionName = "users"`.
+- **Garde de route = confort, pas sécurité** : la protection réelle est dans les règles d'accès PocketBase. Au démarrage, `authRefresh` prolonge la session et déconnecte si le serveur refuse le jeton (401/403/404), mais pas en cas de panne réseau (hors ligne).
+- **Adresse de retour après connexion** : uniquement un chemin interne (`/…`, pas `//…`) pour éviter une redirection vers un autre site ; repli sur `/` si la page n'existe pas (SvelteKit 3 refuse `goto` vers une route inconnue).
+- **Suppression d'un produit encore en stock refusée** (`cascadeDelete: false` sur `stock_items.product`).
 - **Stock partagé** par tous les comptes (usage familial, un seul foyer). Inscription publique désactivée : comptes créés par l'administrateur.
 - **`barcode` unique seulement quand il est renseigné** (index partiel) : plusieurs produits saisis à la main peuvent ne pas avoir de code-barres.
 - **Hors ligne = consultation seule** du dernier stock chargé (pas de synchronisation d'écritures).
