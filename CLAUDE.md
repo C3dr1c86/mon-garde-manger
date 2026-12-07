@@ -55,13 +55,23 @@ mon-garde-manger/
 └── web/                       # SvelteKit 3 / Svelte 5 (runes), JavaScript
     └── src/
         ├── app.html, app.css  # page HTML (lang="fr") et styles globaux
-        ├── lib/pocketbase.js  # client PocketBase unique
-        ├── lib/session.svelte.js  # état de connexion réactif (connecter, deconnecter, rafraichirSession)
+        ├── lib/
+        │   ├── pocketbase.js        # client PocketBase unique (autoCancellation désactivée)
+        │   ├── session.svelte.js    # état de connexion réactif (connecter, deconnecter, rafraichirSession)
+        │   ├── stock.js             # accès aux données : chargerStock, creerArticle, trouverOuCreerProduit…
+        │   ├── peremption.js        # calculs de dates (+ peremption.test.js, Vitest)
+        │   ├── emplacements.js      # emplacements (= valeurs du select PocketBase) et unités proposées
+        │   ├── erreurs.js           # messageErreur (FR), echecChargement (pour les load)
+        │   ├── format.js            # formaterQuantite (« 0,5 kg »)
+        │   └── components/          # BadgePeremption, ChampsArticle (formulaire partagé)
         └── routes/
-            ├── +layout.js     # SPA (ssr = false) + garde de route → /connexion
-            ├── +layout.svelte # en-tête, déconnexion, rafraîchissement du jeton au démarrage
-            ├── +page.svelte   # accueil
-            └── connexion/     # page de connexion
+            ├── +layout.js           # SPA (ssr = false) + garde de route → /connexion
+            ├── +layout.svelte       # en-tête, barre d'onglets du bas, rafraîchissement du jeton
+            ├── +error.svelte        # page d'erreur en français
+            ├── +page.js/.svelte     # liste du stock : tri, badges, filtres, recherche
+            ├── ajouter/             # ajout manuel (scanner au jalon 4)
+            ├── article/[id]/        # détail : −1/+1, modifier, supprimer (confirmation en 2 temps)
+            └── connexion/           # page de connexion
 ```
 
 Conventions frontend : JavaScript (pas TypeScript), imports internes via `#lib/...`, Svelte 5 en mode runes (`$state`, `$props`…), textes et noms de variables métier en français.
@@ -123,6 +133,7 @@ Environnement de Cédric : **Mac sans Docker** pour développer ; **Docker sur N
 cd web && npm install && npm run dev             # terminal 2 : frontend Vite
 .bin/pocketbase superuser upsert admin@exemple.fr 'MotDePasse' --dir data/pb_data
 cd web && npm run build                          # build statique dans web/build
+cd web && npm test                               # tests unitaires (Vitest)
 # Comptes de la famille : admin → collection « users » → « New record » (cocher « verified »)
 
 # Développement avec Docker (machine équipée de Docker)
@@ -135,6 +146,27 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
+## État d'avancement et reprise
+
+| Jalon | État | Commit |
+|---|---|---|
+| 1. Squelette + dev | ✅ validé | `ebe4aca`, `ab78a0c` (script dev sans Docker) |
+| 2. Collections, règles, auth | ✅ validé | `41b73f1` |
+| 3. CRUD stock, tri, badges, filtres, recherche | ✅ livré, **en attente de validation de Cédric** | voir `git log` |
+| 4. Scanner + Open Food Facts | ⏭️ prochain | |
+| 5 → 8 | à faire | |
+
+**Pour reprendre une session :**
+1. Lire ce fichier, puis `git log --oneline` dans `~/Documents/claude/mon-garde-manger`.
+2. Demander à Cédric si le jalon en attente est validé avant de commencer le suivant.
+3. Environnement de travail de Claude : le code est développé et testé dans l'espace cloud (PocketBase linux + Vite + Playwright/Chrome headless), puis copié sur le Mac via une archive (`device_commit_files` + `tar -x`), et commité sur le Mac (`git -c user.name="Cédric Mauguin" -c user.email="C3dr1c86@users.noreply.github.com" commit`, identité non enregistrée dans le dépôt). Docker Hub est inaccessible depuis l'espace cloud : les images Docker ne peuvent pas y être construites.
+4. Après un changement de dépendances npm, réinstaller sur le Mac avec `npm ci --os=darwin --cpu=arm64` (lancé depuis la VM Linux de Claude, pour obtenir les binaires macOS). Le script `prepare` y affiche une erreur rolldown (binaire macOS chargé sous Linux) : sans conséquence. Le 1er `npm ci` peut échouer en silence : vérifier que `web/node_modules/.bin/vite` et `@rolldown/binding-darwin-arm64` existent, sinon relancer.
+
+**Prochain jalon (4) — points prévus :**
+- Hook `pocketbase/pb_hooks/off.pb.js` : route `GET /api/off/{code}` (authentifiée), appel à Open Food Facts avec un User-Agent `MonGardeManger/1.0 (contact)`, normalisation (nom, marque, image, nutriscore a–e, quantité), mise en cache dans `products`.
+- Page /ajouter : bouton « Scanner » (html5-qrcode), formulaire pré-rempli, saisie manuelle si produit introuvable ; champ code-barres.
+- La caméra exige HTTPS sauf sur `localhost` : prévoir un certificat auto-signé pour Vite (`@vitejs/plugin-basic-ssl`) pour tester sur le téléphone.
+
 ## Décisions
 
 - **Un seul conteneur applicatif** (PocketBase sert l'API, l'admin et le frontend statique) : une seule origine, pas de CORS, un seul nom d'hôte dans le tunnel.
@@ -143,6 +175,13 @@ docker compose logs -f
 - **Schéma = migrations JS** (`pocketbase/pb_migrations/`) : ne pas modifier le schéma dans l'admin sans créer la migration correspondante. Règle d'accès commune : `@request.auth.id != "" && @request.auth.collectionName = "users"`.
 - **Garde de route = confort, pas sécurité** : la protection réelle est dans les règles d'accès PocketBase. Au démarrage, `authRefresh` prolonge la session et déconnecte si le serveur refuse le jeton (401/403/404), mais pas en cas de panne réseau (hors ligne).
 - **Adresse de retour après connexion** : uniquement un chemin interne (`/…`, pas `//…`) pour éviter une redirection vers un autre site ; repli sur `/` si la page n'existe pas (SvelteKit 3 refuse `goto` vers une route inconnue).
+- **Stock chargé en entier puis filtré/trié dans le navigateur** (`getFullList` + `expand: 'product'`) : quelques centaines d'articles au plus, recherche instantanée, prépare le hors-ligne (jalon 5). Tri en JS car PocketBase mettrait les dates vides en premier.
+- **Dates de péremption = dates de calendrier** : on ne manipule que « AAAA-MM-JJ » (10 premiers caractères de la date PocketBase), stockée en `AAAA-MM-JJ 00:00:00.000Z`. Jamais de `new Date(chaîne)` pour comparer (décalage de fuseau). Seuils : périmé < 0 j, bientôt 0 à 6 j (orange), ok ≥ 7 j.
+- **Données de page via `load` (+page.js)** et `echecChargement()` → +error.svelte en français.
+- **Produits** : à l'ajout manuel, on réutilise un produit de même nom (+ même marque si saisie) plutôt que de créer un doublon. Supprimer un article ne supprime pas le produit (catalogue réutilisable au scan).
+- **Recherche** : insensible à la casse et aux accents (`normaliser`), chaque mot doit apparaître dans nom, marque ou notes.
+- **Accessibilité** : filtres et emplacements = vrais boutons radio stylés en pastilles ; badges = couleur + texte ; nombre de résultats annoncé (`aria-live`) ; suppression confirmée sans `confirm()` du navigateur.
+- **SvelteKit 3** : `goto` vers une route inconnue lève une erreur (`navigation_route_missing`) ; `$app/state` (pas `$app/stores`) ; imports internes via `#lib/...`.
 - **Suppression d'un produit encore en stock refusée** (`cascadeDelete: false` sur `stock_items.product`).
 - **Stock partagé** par tous les comptes (usage familial, un seul foyer). Inscription publique désactivée : comptes créés par l'administrateur.
 - **`barcode` unique seulement quand il est renseigné** (index partiel) : plusieurs produits saisis à la main peuvent ne pas avoir de code-barres.
