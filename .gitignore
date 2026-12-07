@@ -1,0 +1,16 @@
+# Secrets : jamais dans Git (seul .env.example est versionné)
+.env
+.env.*
+!.env.example
+
+# Données PocketBase (base SQLite, fichiers, sauvegardes)
+/data/
+
+# Node / SvelteKit
+node_modules/
+web/build/
+web/.svelte-kit/
+
+# Système
+.DS_Store
+Thumbs.db

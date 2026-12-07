@@ -1,0 +1,9 @@
+# Ce qui n'a rien à faire dans le contexte de build Docker
+.git
+.env
+.env.*
+data/
+**/node_modules
+web/build
+web/.svelte-kit
+**/.DS_Store

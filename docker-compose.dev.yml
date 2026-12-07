@@ -1,0 +1,51 @@
+# ─────────────────────────────────────────────────────────────
+# Environnement de DÉVELOPPEMENT
+#
+#   docker compose -f docker-compose.dev.yml up --build
+#
+# - pocketbase : API + base SQLite + interface d'admin (http://localhost:8090/_/)
+# - web        : serveur de dev Vite avec rechargement à chaud (http://localhost:5173)
+#
+# Les ports sont liés à 127.0.0.1 : accessibles depuis ton Mac uniquement,
+# pas depuis le reste du réseau. (La production n'expose aucun port.)
+# ─────────────────────────────────────────────────────────────
+
+services:
+  pocketbase:
+    build:
+      context: .
+      target: pocketbase
+    # --dev : affiche les requêtes SQL et les logs dans la console.
+    command:
+      - /pb/pocketbase
+      - serve
+      - --dev
+      - --http=0.0.0.0:8090
+      - --dir=/pb/pb_data
+      - --migrationsDir=/pb/pb_migrations
+      - --hooksDir=/pb/pb_hooks
+    volumes:
+      - ./data/pb_data:/pb/pb_data              # données persistantes
+      - ./pocketbase/pb_migrations:/pb/pb_migrations
+      - ./pocketbase/pb_hooks:/pb/pb_hooks      # modifiés à chaud (redémarrage auto)
+    ports:
+      - "127.0.0.1:8090:8090"
+
+  web:
+    image: node:22-alpine
+    working_dir: /app
+    # npm ci installe exactement les versions du package-lock.json,
+    # puis Vite écoute sur toutes les interfaces DU CONTENEUR.
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      # Vite redirige /api et /_ vers ce service (voir web/vite.config.js).
+      PB_URL: http://pocketbase:8090
+    volumes:
+      - ./web:/app
+      # Volume anonyme : les node_modules Linux du conteneur ne se mélangent
+      # pas avec ceux de macOS (certains paquets contiennent du code natif).
+      - /app/node_modules
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - pocketbase

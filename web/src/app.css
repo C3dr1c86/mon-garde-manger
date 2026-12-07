@@ -1,0 +1,63 @@
+/*
+ * Styles globaux de Mon Garde-Manger.
+ * Mobile-first : on conçoit pour un écran de téléphone, puis on élargit.
+ * Les couleurs sont choisies pour un contraste ≥ 4.5:1 (WCAG AA) sur fond clair.
+ */
+
+:root {
+	--couleur-fond: #f7f7f4;
+	--couleur-surface: #ffffff;
+	--couleur-texte: #1d1d1b;
+	--couleur-texte-doux: #4a4a46;
+	--couleur-primaire: #2f6b3a; /* vert garde-manger */
+	--couleur-bordure: #c9c9c2;
+
+	/* Badges de péremption (utilisés au jalon 3) : toujours accompagnés d'un texte */
+	--couleur-ok: #1e6b2f;
+	--couleur-bientot: #8a4b00;
+	--couleur-perime: #b3261e;
+
+	--rayon: 12px;
+	--cible-tactile: 48px; /* taille minimale des boutons (recommandation : ≥ 44 px) */
+
+	font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	font-size: 100%; /* respecte la taille de police choisie par l'utilisateur */
+	line-height: 1.5;
+	color: var(--couleur-texte);
+	background: var(--couleur-fond);
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+}
+
+main {
+	max-width: 40rem;
+	margin: 0 auto;
+	padding: 1rem;
+}
+
+/* Focus clavier bien visible (accessibilité) */
+:focus-visible {
+	outline: 3px solid var(--couleur-primaire);
+	outline-offset: 2px;
+}
+
+button,
+.bouton {
+	min-height: var(--cible-tactile);
+	padding: 0 1.25rem;
+	border: none;
+	border-radius: var(--rayon);
+	background: var(--couleur-primaire);
+	color: #fff;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
