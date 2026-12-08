@@ -24,6 +24,9 @@ services:
       - --dir=/pb/pb_data
       - --migrationsDir=/pb/pb_migrations
       - --hooksDir=/pb/pb_hooks
+    environment:
+      # Contact envoyé à Open Food Facts dans le User-Agent (facultatif, idéalement un e-mail).
+      OFF_CONTACT: ${OFF_CONTACT:-}
     volumes:
       - ./data/pb_data:/pb/pb_data              # données persistantes
       - ./pocketbase/pb_migrations:/pb/pb_migrations

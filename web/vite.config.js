@@ -1,5 +1,6 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import basicSsl from '@vitejs/plugin-basic-ssl';
 import { defineConfig } from 'vite';
 
 // Adresse de PocketBase vue depuis le serveur de dev Vite.
@@ -7,8 +8,14 @@ import { defineConfig } from 'vite';
 // - en lançant `npm run dev` directement sur le Mac : http://127.0.0.1:8090
 const PB_URL = process.env.PB_URL || 'http://127.0.0.1:8090';
 
+// `npm run dev:telephone` : HTTPS avec un certificat auto-signé, accessible sur le
+// réseau local. Indispensable pour tester le scanner sur un téléphone, car les
+// navigateurs n'autorisent la caméra qu'en HTTPS (ou sur localhost).
+const HTTPS_DEV = process.env.VITE_HTTPS === '1';
+
 export default defineConfig({
 	plugins: [
+		...(HTTPS_DEV ? [basicSsl()] : []),
 		sveltekit({
 			compilerOptions: {
 				// Mode « runes » de Svelte 5 pour tout le code du projet.

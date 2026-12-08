@@ -51,7 +51,7 @@ mon-garde-manger/
 ├── data/                      # (ignoré) pb_data : base SQLite et fichiers
 ├── pocketbase/
 │   ├── pb_migrations/         # schéma des collections, versionné
-│   └── pb_hooks/              # code serveur (OFF, recettes)
+│   └── pb_hooks/              # code serveur : off.pb.js (route /api/off/{code}) + off_outils.js (require)
 └── web/                       # SvelteKit 3 / Svelte 5 (runes), JavaScript
     └── src/
         ├── app.html, app.css  # page HTML (lang="fr") et styles globaux
@@ -63,13 +63,13 @@ mon-garde-manger/
         │   ├── emplacements.js      # emplacements (= valeurs du select PocketBase) et unités proposées
         │   ├── erreurs.js           # messageErreur (FR), echecChargement (pour les load)
         │   ├── format.js            # formaterQuantite (« 0,5 kg »)
-        │   └── components/          # BadgePeremption, ChampsArticle (formulaire partagé)
+        │   └── components/          # BadgePeremption, ChampsArticle (formulaire partagé), Scanner (caméra)
         └── routes/
             ├── +layout.js           # SPA (ssr = false) + garde de route → /connexion
             ├── +layout.svelte       # en-tête, barre d'onglets du bas, rafraîchissement du jeton
             ├── +error.svelte        # page d'erreur en français
             ├── +page.js/.svelte     # liste du stock : tri, badges, filtres, recherche
-            ├── ajouter/             # ajout manuel (scanner au jalon 4)
+            ├── ajouter/             # ajout : code-barres (scan ou saisie) → fiche pré-remplie, ou saisie manuelle
             ├── article/[id]/        # détail : −1/+1, modifier, supprimer (confirmation en 2 temps)
             └── connexion/           # page de connexion
 ```
@@ -131,6 +131,8 @@ Environnement de Cédric : **Mac sans Docker** pour développer ; **Docker sur N
 # Développement sur le Mac, sans Docker (app : http://localhost:5173, admin : http://localhost:8090/_/)
 ./scripts/pocketbase-dev.sh                      # terminal 1 : PocketBase (binaire local dans .bin/)
 cd web && npm install && npm run dev             # terminal 2 : frontend Vite
+cd web && npm run dev:telephone                  # HTTPS auto-signé + réseau local (caméra sur téléphone)
+OFF_CONTACT=… ./scripts/pocketbase-dev.sh        # contact facultatif dans le User-Agent Open Food Facts
 .bin/pocketbase superuser upsert admin@exemple.fr 'MotDePasse' --dir data/pb_data
 cd web && npm run build                          # build statique dans web/build
 cd web && npm test                               # tests unitaires (Vitest)
@@ -152,20 +154,18 @@ docker compose logs -f
 |---|---|---|
 | 1. Squelette + dev | ✅ validé | `ebe4aca`, `ab78a0c` (script dev sans Docker) |
 | 2. Collections, règles, auth | ✅ validé | `41b73f1` |
-| 3. CRUD stock, tri, badges, filtres, recherche | ✅ livré, **en attente de validation de Cédric** | voir `git log` |
-| 4. Scanner + Open Food Facts | ⏭️ prochain | |
-| 5 → 8 | à faire | |
+| 3. CRUD stock, tri, badges, filtres, recherche | ✅ validé | `0777be6` |
+| 4. Scanner + Open Food Facts | ✅ livré, **en attente de validation de Cédric** (scan réel à tester sur téléphone) | voir `git log` |
+| 5. PWA | ⏭️ prochain | |
+| 6 → 8 | à faire | |
 
 **Pour reprendre une session :**
 1. Lire ce fichier, puis `git log --oneline` dans `~/Documents/claude/mon-garde-manger`.
 2. Demander à Cédric si le jalon en attente est validé avant de commencer le suivant.
-3. Environnement de travail de Claude : le code est développé et testé dans l'espace cloud (PocketBase linux + Vite + Playwright/Chrome headless), puis copié sur le Mac via une archive (`device_commit_files` + `tar -x`), et commité sur le Mac (`git -c user.name="Cédric Mauguin" -c user.email="C3dr1c86@users.noreply.github.com" commit`, identité non enregistrée dans le dépôt). Docker Hub est inaccessible depuis l'espace cloud : les images Docker ne peuvent pas y être construites.
-4. Après un changement de dépendances npm, réinstaller sur le Mac avec `npm ci --os=darwin --cpu=arm64` (lancé depuis la VM Linux de Claude, pour obtenir les binaires macOS). Le script `prepare` y affiche une erreur rolldown (binaire macOS chargé sous Linux) : sans conséquence. Le 1er `npm ci` peut échouer en silence : vérifier que `web/node_modules/.bin/vite` et `@rolldown/binding-darwin-arm64` existent, sinon relancer.
+3. Environnement de travail de Claude (depuis le jalon 4) : directement sur le Mac (Claude Code, app de bureau). Pour tester sans toucher à `data/`, lancer une 2e instance PocketBase sur une base vide dans un dossier temporaire (port 8091, superuser créé par `superuser upsert`, utilisateur créé via l'API) et un Vite de test (`PB_URL=http://127.0.0.1:8091 npx vite dev --port 5174 --strictPort --bypass-lock`). Le panneau navigateur de Claude bloque la caméra : le scan réel se teste sur le téléphone de Cédric.
+4. Commit : `git -c user.name="Cédric Mauguin" -c user.email="C3dr1c86@users.noreply.github.com" commit` (identité non enregistrée dans le dépôt).
 
-**Prochain jalon (4) — points prévus :**
-- Hook `pocketbase/pb_hooks/off.pb.js` : route `GET /api/off/{code}` (authentifiée), appel à Open Food Facts avec un User-Agent `MonGardeManger/1.0 (contact)`, normalisation (nom, marque, image, nutriscore a–e, quantité), mise en cache dans `products`.
-- Page /ajouter : bouton « Scanner » (html5-qrcode), formulaire pré-rempli, saisie manuelle si produit introuvable ; champ code-barres.
-- La caméra exige HTTPS sauf sur `localhost` : prévoir un certificat auto-signé pour Vite (`@vitejs/plugin-basic-ssl`) pour tester sur le téléphone.
+**Prochain jalon (5) — PWA :** manifest, icônes, service worker, stock consultable hors ligne (lecture seule). Penser aux images Open Food Facts (domaine externe `images.openfoodfacts.org`) pour le cache et la future CSP.
 
 ## Décisions
 
@@ -190,5 +190,10 @@ docker compose logs -f
 - **PocketBase v0.40.6 épinglée** dans le `Dockerfile` (`ARG PB_VERSION`).
 - **Dev sur le Mac sans Docker** (`scripts/pocketbase-dev.sh`) : PocketBase est un simple binaire ; le script lit la version dans le `Dockerfile` pour rester aligné avec la prod. La cible de production est le NAS Ugreen (Docker + cloudflared).
 - **Dev Docker** : ports liés à `127.0.0.1` uniquement ; `node_modules` du conteneur dans un volume anonyme (binaires Linux et macOS différents).
-- **Caméra et HTTPS** : `getUserMedia` exige HTTPS (sauf `localhost`). Le test du scanner sur téléphone (jalon 4) nécessitera du HTTPS en dev.
+- **Caméra et HTTPS** : `getUserMedia` exige HTTPS (sauf `localhost`). En dev : `npm run dev:telephone` (`VITE_HTTPS=1` active `@vitejs/plugin-basic-ssl`, `--host` ouvre au réseau local). En production, Cloudflare fournit le HTTPS.
+- **Open Food Facts via le serveur** (`GET /api/off/{code}`, réservé à la collection `users`) : 1) catalogue `products` d'abord (pas d'appel réseau, garde les corrections de la famille), 2) sinon OFF API v2 avec `fields=` limités, timeout 10 s, 3) mise en cache dans `products` si OFF donne un nom. Réponses : 200 (`source` = `catalogue` | `openfoodfacts`, `id` vide si pas de nom), 400 code invalide (8–14 chiffres), 404 introuvable, 502 OFF en panne. Contact du User-Agent dans la variable `OFF_CONTACT` (rien de personnel dans le code).
+- **Hooks PocketBase isolés** : chaque gestionnaire s'exécute dans son propre contexte et ne voit pas les variables du fichier ; les outils partagés sont dans `off_outils.js` (pas `.pb.js`), chargé par `require(`${__hooks}/off_outils.js`)` DANS le gestionnaire. PocketBase recharge les hooks tout seul quand le fichier change.
+- **Ajout avec code-barres** : produit trouvé → nom/marque pré-remplis, et si on les modifie, le produit du catalogue est corrigé. Introuvable → saisie manuelle et le code est enregistré sur le produit (un produit de même nom sans code reçoit ce code ; un produit de même nom avec un autre code n'est pas réutilisé).
+- **Scanner** : html5-qrcode **épinglée en 2.3.8** (la 2.3.9, publiée en déc. 2026 après 3 ans et demi sans version, n'a pas été retenue par prudence), chargée par import dynamique (≈ 360 Ko seulement à l'ouverture du scanner), formats EAN-13/EAN-8/UPC-A/UPC-E, `BarcodeDetector` natif si disponible. La caméra s'éteint à la fermeture du composant. Saisie manuelle des chiffres toujours possible.
+- **Images produits** chargées directement depuis Open Food Facts (`referrerpolicy="no-referrer"`), en https uniquement.
 - À traiter au jalon 8 : restreindre `--origins` (CORS, `*` par défaut), vérifier la somme de contrôle du binaire PocketBase, exécuter le conteneur sans root.

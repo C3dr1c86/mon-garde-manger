@@ -47,6 +47,27 @@ L'inscription publique est désactivée : c'est l'administrateur qui crée les c
 2. Collection **users** → **New record**.
 3. Renseigne e-mail, mot de passe (8 caractères minimum), nom, coche **verified**, puis enregistre.
 
+### Tester le scanner de code-barres sur le téléphone
+
+Les navigateurs n'autorisent la caméra qu'en **HTTPS** (ou sur `localhost`). Pour le téléphone,
+le serveur de dev peut tourner en HTTPS avec un certificat auto-signé, ouvert sur le réseau local :
+
+```bash
+cd web
+npm run dev:telephone     # à la place de « npm run dev » (arrêter l'autre d'abord)
+```
+
+Vite affiche une adresse « Network » du type `https://192.168.1.20:5173` : ouvre-la sur le
+téléphone (même Wi-Fi), accepte l'avertissement de certificat, connecte-toi, puis **Ajouter →
+Scanner un code-barres**. Sans caméra, on peut aussi taper les chiffres du code-barres.
+
+Open Food Facts demande qu'on s'identifie (User-Agent). Pour y mettre une adresse de contact,
+lance PocketBase avec la variable `OFF_CONTACT` (facultatif) :
+
+```bash
+OFF_CONTACT=ton@email.fr ./scripts/pocketbase-dev.sh
+```
+
 ## Développement avec Docker (facultatif)
 
 Sur une machine qui a Docker (Docker Desktop, ou le NAS) :

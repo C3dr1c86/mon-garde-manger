@@ -79,23 +79,66 @@ export async function chargerProduits() {
 /**
  * Retrouve un produit par son nom (sans tenir compte des majuscules),
  * ou le crée s'il n'existe pas encore.
+ *
+ * Avec un code-barres (produit scanné mais inconnu d'Open Food Facts) :
+ * - un produit de même nom SANS code-barres reçoit ce code (le prochain scan le retrouvera) ;
+ * - un produit de même nom avec un AUTRE code n'est pas réutilisé (autre format, autre
+ *   recette…) : on crée un nouveau produit.
+ *
  * @param {string} nom
  * @param {string} marque
  * @param {Produit[]} produitsConnus
+ * @param {string} [codeBarres]
  * @returns {Promise<string>} l'id du produit
  */
-export async function trouverOuCreerProduit(nom, marque, produitsConnus) {
+export async function trouverOuCreerProduit(nom, marque, produitsConnus, codeBarres = '') {
 	const cle = normaliser(nom);
 	const cleMarque = normaliser(marque);
 	// Même nom ET même marque ; si aucune marque n'est saisie, le nom suffit
 	// (« Lait » retrouve « Lait — Lactel » au lieu de créer un doublon).
 	const existant = produitsConnus.find(
-		(p) => normaliser(p.name) === cle && (cleMarque === '' || normaliser(p.brand) === cleMarque)
+		(p) =>
+			normaliser(p.name) === cle &&
+			(cleMarque === '' || normaliser(p.brand) === cleMarque) &&
+			(codeBarres === '' || p.barcode === '' || p.barcode === codeBarres)
 	);
-	if (existant) return existant.id;
+	if (existant) {
+		if (codeBarres && !existant.barcode) {
+			await pb.collection('products').update(existant.id, { barcode: codeBarres });
+		}
+		return existant.id;
+	}
 
-	const cree = await pb.collection('products').create({ name: nom.trim(), brand: marque.trim() });
+	const cree = await pb
+		.collection('products')
+		.create({ name: nom.trim(), brand: marque.trim(), barcode: codeBarres });
 	return cree.id;
+}
+
+/**
+ * Fiche produit d'après un code-barres (route serveur /api/off/{code}) :
+ * catalogue de la maison d'abord, puis Open Food Facts.
+ * @param {string} code
+ * @returns {Promise<Produit & { source: string } | null>} null si le produit est introuvable
+ */
+export async function rechercherCodeBarres(code) {
+	try {
+		return await pb.send(`/api/off/${encodeURIComponent(code)}`, { method: 'GET' });
+	} catch (e) {
+		if (/** @type {{ status?: number }} */ (e)?.status === 404) return null;
+		throw e;
+	}
+}
+
+/**
+ * Corrige le nom ou la marque d'un produit du catalogue
+ * (les fiches Open Food Facts sont parfois approximatives).
+ * @param {string} id
+ * @param {string} nom
+ * @param {string} marque
+ */
+export async function corrigerProduit(id, nom, marque) {
+	return pb.collection('products').update(id, { name: nom.trim(), brand: marque.trim() });
 }
 
 /**
