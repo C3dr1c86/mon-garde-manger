@@ -38,6 +38,11 @@ services:
     environment:
       # Contact envoyé à Open Food Facts dans le User-Agent (facultatif).
       OFF_CONTACT: ${OFF_CONTACT:-}
+      # Recettes par IA (jalon 7) : clé de l'API Anthropic, jamais dans Git.
+      # Vide = la page Recettes affiche « non configurée », le reste fonctionne.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Modèle Claude (facultatif) ; vide = claude-opus-5-5.
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
     volumes:
       # Base SQLite, fichiers et sauvegardes : à sauvegarder régulièrement.
       - ./data/pb_data:/pb/pb_data

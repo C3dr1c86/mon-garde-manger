@@ -8,10 +8,11 @@
 
 	let { children } = $props();
 
-	// Onglets de la barre de navigation du bas (Recettes arrivera au jalon 7).
+	// Onglets de la barre de navigation du bas.
 	const onglets = [
 		{ href: '/', libelle: 'Stock', icone: '🥫' },
-		{ href: '/ajouter', libelle: 'Ajouter', icone: '➕' }
+		{ href: '/ajouter', libelle: 'Ajouter', icone: '➕' },
+		{ href: '/recettes', libelle: 'Recettes', icone: '🍲' }
 	];
 
 	onMount(async () => {
@@ -124,7 +125,7 @@
 		position: fixed;
 		inset: auto 0 0 0;
 		display: grid;
-		grid-template-columns: repeat(2, 1fr);
+		grid-template-columns: repeat(3, 1fr);
 		background: var(--couleur-surface);
 		border-top: 1px solid var(--couleur-bordure);
 		/* marge pour la barre d'accueil des iPhone */

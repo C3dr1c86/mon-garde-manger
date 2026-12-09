@@ -2,7 +2,7 @@
 # Mon Garde-Manger — version pour un « Projet » de l'app Docker de UGOS (NAS Ugreen)
 #
 # À COPIER-COLLER dans UGOS : Docker → Projet → Créer → coller ce contenu,
-# puis remplacer les 2 valeurs marquées « À REMPLACER ».
+# puis remplacer les 3 valeurs marquées « À REMPLACER ».
 #
 # ⚠️ Ne jamais committer ce fichier avec les vraies valeurs : les secrets
 #    restent uniquement dans le projet UGOS (sur le NAS).
@@ -32,6 +32,11 @@ services:
     environment:
       # Facultatif : contact envoyé à Open Food Facts dans le User-Agent.
       OFF_CONTACT: ""
+      # Recettes par IA : clé de l'API Anthropic (console.anthropic.com → API Keys).
+      # À REMPLACER dans UGOS seulement ; laisser vide désactive les recettes.
+      ANTHROPIC_API_KEY: "COLLER_ICI_LA_CLE_API_ANTHROPIC"
+      # Modèle Claude (facultatif) ; vide = claude-opus-5-5.
+      ANTHROPIC_MODEL: ""
     volumes:
       # Base SQLite, fichiers et sauvegardes (dossier créé automatiquement).
       # Chemin du projet UGOS (avec espaces → entre guillemets).

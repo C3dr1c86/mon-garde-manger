@@ -68,6 +68,24 @@ lance PocketBase avec la variable `OFF_CONTACT` (facultatif) :
 OFF_CONTACT=ton@email.fr ./scripts/pocketbase-dev.sh
 ```
 
+### Recettes par IA
+
+La page **Recettes** demande des idées de plats à Claude (API Anthropic), en commençant
+par les produits qui périment bientôt. L'appel part du serveur : la clé n'est jamais
+envoyée au navigateur.
+
+1. Crée une clé sur [console.anthropic.com](https://console.anthropic.com) → **API Keys**
+   (un moyen de paiement est demandé ; chaque demande coûte quelques centimes avec le modèle
+   par défaut `claude-opus-5-5`, moins avec `claude-sonnet-5-5` ou `claude-haiku-5-5`).
+2. Mets-la dans le fichier `.env` à la racine du projet (ignoré par Git) :
+   `ANTHROPIC_API_KEY=…` et, si tu veux, `ANTHROPIC_MODEL=…`.
+3. Relance `./scripts/pocketbase-dev.sh` : il lit ces deux lignes du `.env` et affiche
+   « clé Anthropic trouvée ».
+
+Sans clé, tout le reste fonctionne ; la page Recettes indique qu'elle n'est pas configurée.
+Les produits déjà périmés ou à quantité 0 ne sont jamais proposés. Les dernières recettes
+restent lisibles sans réseau sur l'appareil (effacées à la déconnexion).
+
 ### Installer l'application sur le téléphone (PWA)
 
 L'application s'installe comme une app (icône sur l'écran d'accueil, plein écran) et le
@@ -126,9 +144,11 @@ depuis `ghcr.io` (construite par GitHub Actions).
 1. Dans UGOS : **Docker → Projet → Créer**.
 2. Nom : `mon-garde-manger` ; chemin : `/volume1/docker/mon garde manger`.
 3. Colle le contenu de [`docker-compose-ugos.yml`](docker-compose-ugos.yml), puis remplace les
-   deux valeurs marquées **À REMPLACER** :
+   trois valeurs marquées **À REMPLACER** :
    - `--origins=https://garde-manger.ton-domaine.fr` → l'adresse de l'app (sans `/` final) ;
-   - `COLLER_ICI_LE_JETON_DU_TUNNEL` → le jeton copié à l'étape 1.
+   - `COLLER_ICI_LE_JETON_DU_TUNNEL` → le jeton copié à l'étape 1 ;
+   - `COLLER_ICI_LA_CLE_API_ANTHROPIC` → ta clé API Anthropic (recettes par IA ; laissée telle
+     quelle, la page Recettes indique simplement qu'elle n'est pas configurée).
 4. Si le projet est dans un autre dossier, adapte le chemin du volume (`/volume1/docker/mon garde manger/data/pb_data`).
 5. **Déployer**. Le conteneur `garde-manger-pocketbase` doit passer à « sain » (≈ 30 s),
    puis `garde-manger-cloudflared` démarre.
@@ -141,7 +161,7 @@ depuis `ghcr.io` (construite par GitHub Actions).
 git clone https://github.com/C3dr1c86/mon-garde-manger.git ~/docker/mon-garde-manger
 cd ~/docker/mon-garde-manger
 cp .env.example .env
-nano .env               # APP_URL=https://garde-manger.ton-domaine.fr et CLOUDFLARE_TUNNEL_TOKEN=…
+nano .env               # APP_URL, CLOUDFLARE_TUNNEL_TOKEN, ANTHROPIC_API_KEY (recettes)
 sudo docker compose pull && sudo docker compose up -d
 sudo docker compose ps  # « pocketbase » doit passer à « healthy » (≈ 30 s)
 ```

@@ -46,6 +46,25 @@ fi
 
 mkdir -p data/pb_data
 
+# Recettes par IA : reprend ANTHROPIC_API_KEY et ANTHROPIC_MODEL du fichier .env
+# s'il existe (sans écraser une valeur déjà donnée sur la ligne de commande).
+# On ne lit QUE ces lignes : pas de « source .env », qui exécuterait le fichier.
+if [ -f .env ]; then
+  while IFS='=' read -r nom valeur || [ -n "$nom" ]; do
+    case "$nom" in
+      ANTHROPIC_API_KEY|ANTHROPIC_MODEL)
+        valeur="${valeur%\"}"; valeur="${valeur#\"}"   # guillemets éventuels
+        if [ -z "${!nom:-}" ] && [ -n "$valeur" ]; then export "$nom=$valeur"; fi
+        ;;
+    esac
+  done < .env
+fi
+if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+  echo "Recettes IA : clé Anthropic trouvée (modèle : ${ANTHROPIC_MODEL:-claude-opus-5-5})."
+else
+  echo "Recettes IA : pas de clé ANTHROPIC_API_KEY (la page Recettes dira « non configurée »)."
+fi
+
 echo "PocketBase $PB_VERSION → http://127.0.0.1:8090  (admin : http://127.0.0.1:8090/_/)"
 # exec : PocketBase remplace le script, Ctrl+C l'arrête proprement.
 exec "$PB_BIN" serve --dev \

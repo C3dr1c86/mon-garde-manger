@@ -1,5 +1,6 @@
 import { pb } from './pocketbase.js';
 import { effacerStock } from './horsligne.js';
+import { effacerRecettes } from './recettes.js';
 
 /**
  * État de session réactif, partagé par toute l'application.
@@ -19,8 +20,12 @@ export const session = $state({
 // Appelé par le SDK à chaque connexion, rafraîchissement ou déconnexion.
 pb.authStore.onChange(() => {
 	session.utilisateur = pb.authStore.isValid ? pb.authStore.record : null;
-	// Déconnexion (volontaire ou session révoquée) : on efface la copie hors ligne du stock.
-	if (!pb.authStore.token) effacerStock();
+	// Déconnexion (volontaire ou session révoquée) : on efface les copies locales
+	// (stock et dernières recettes).
+	if (!pb.authStore.token) {
+		effacerStock();
+		effacerRecettes();
+	}
 });
 
 /** Le jeton est-il présent et non expiré ? (vérification locale, sans réseau) */

@@ -27,6 +27,8 @@ services:
     environment:
       # Contact envoyé à Open Food Facts dans le User-Agent (facultatif, idéalement un e-mail).
       OFF_CONTACT: ${OFF_CONTACT:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
     volumes:
       - ./data/pb_data:/pb/pb_data              # données persistantes
       - ./pocketbase/pb_migrations:/pb/pb_migrations

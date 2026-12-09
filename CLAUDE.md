@@ -48,15 +48,15 @@ mon-garde-manger/
 ├── docker-compose.yml         # PRODUCTION : pocketbase + cloudflared, aucun port publié
 ├── docker-compose-ugos.yml    # même chose pour un « Projet » Docker UGOS (à coller, valeurs à remplacer, sans .env ni build)
 ├── docker-compose.dev.yml     # dev : pocketbase + web (Vite)
-├── .env.example               # APP_URL, CLOUDFLARE_TUNNEL_TOKEN, OFF_CONTACT
+├── .env.example               # APP_URL, CLOUDFLARE_TUNNEL_TOKEN, OFF_CONTACT, ANTHROPIC_API_KEY, ANTHROPIC_MODEL
 ├── .github/workflows/docker-build.yml  # tag v*.*.* → image ghcr.io/c3dr1c86/mon-garde-manger
-├── scripts/pocketbase-dev.sh  # PocketBase en dev sans Docker
+├── scripts/pocketbase-dev.sh  # PocketBase en dev sans Docker (lit ANTHROPIC_* dans .env)
 ├── scripts/generer-icones.py  # régénère web/static/icons/*.png (Pillow)
 ├── .bin/                      # (ignoré) binaire PocketBase local
 ├── data/                      # (ignoré) pb_data : base SQLite et fichiers
 ├── pocketbase/
 │   ├── pb_migrations/         # schéma des collections, versionné
-│   └── pb_hooks/              # code serveur : off.pb.js (/api/off/{code}) + off_outils.js (require), cache.pb.js (en-têtes Cache-Control)
+│   └── pb_hooks/              # code serveur : off.pb.js (/api/off/{code}) + off_outils.js (require), recettes.pb.js (POST /api/recipes) + recettes_outils.js, cache.pb.js (en-têtes Cache-Control)
 └── web/                       # SvelteKit 3 / Svelte 5 (runes), JavaScript
     ├── static/                # manifest.json, favicon.svg, icons/ (192, 512, maskable, apple-touch)
     └── src/
@@ -72,6 +72,7 @@ mon-garde-manger/
         │   ├── format.js            # formaterQuantite (« 0,5 kg »)
         │   ├── horsligne.js         # copie locale du dernier stock (localStorage), effacée à la déconnexion
         │   ├── pwa.svelte.js        # état en ligne/hors ligne + « Nouvelle version disponible »
+        │   ├── recettes.js          # demanderRecettes (POST /api/recipes), copie locale des dernières recettes (+ recettes.test.js)
         │   └── components/          # BadgePeremption, ChampsArticle (formulaire partagé), Scanner (caméra), AvisCopie (avis hors ligne)
         └── routes/
             ├── +layout.js           # SPA (ssr = false) + garde de route → /connexion
@@ -80,6 +81,7 @@ mon-garde-manger/
             ├── +page.js/.svelte     # liste du stock : tri, badges, filtres, recherche
             ├── ajouter/             # (hors ligne : page d'erreur explicite) ajout : code-barres (scan ou saisie) → fiche pré-remplie, ou saisie manuelle
             ├── article/[id]/        # détail : −1/+1, modifier, supprimer (confirmation en 2 temps)
+            ├── recettes/            # idées de recettes par IA (personnes, envie), dernières recettes lisibles hors ligne
             └── connexion/           # page de connexion
 ```
 
@@ -169,7 +171,7 @@ docker compose logs -f
 | 4. Scanner + Open Food Facts | ✅ validé | `12f2ae3` |
 | 5. PWA | ✅ validé | `bc03837`, `f07d0ab` (proxy Vite) |
 | 6. Production Docker + cloudflared | ✅ validé (déployé sur le NAS par Projet UGOS, testé sur iPhone : installation, scanner, hors ligne) | `c2d0ff9` → `12a8027`, tag `v1.0.0` |
-| 7. Recettes IA | ⏭️ prochain | |
+| 7. Recettes IA | 🧪 à valider | (voir `git log`) |
 | 8. Relecture globale | à faire | |
 
 **Pour reprendre une session :**
@@ -179,7 +181,7 @@ docker compose logs -f
 4. Commit : `git -c user.name="Cédric Mauguin" -c user.email="C3dr1c86@users.noreply.github.com" commit` (identité non enregistrée dans le dépôt).
 5. Envoi : `git push` (remote SSH `git@github.com:C3dr1c86/mon-garde-manger.git`, clé dédiée `~/.ssh/id_ed25519_github` déclarée sur GitHub). Nouvelle version déployable : `git tag vX.Y.Z && git push origin vX.Y.Z` → GitHub Actions publie l'image (publique) sur ghcr.io. `v1.0.0` = jalon 6.
 
-**Prochain jalon (7) — Recettes IA :** hook `pocketbase/pb_hooks/recettes.pb.js`, route `POST /api/recipes` (collection `users`), appel à l'API Anthropic côté serveur (clé `ANTHROPIC_API_KEY` et modèle `ANTHROPIC_MODEL` dans `.env` → `environment:` de `docker-compose.yml` + `.env.example` ; en dev, variables passées à `scripts/pocketbase-dev.sh`), priorité aux produits bientôt périmés, réponse JSON structurée validée côté serveur, page `/recettes` + onglet dans la barre du bas. Lire la doc à jour de l'API Anthropic (skill claude-api) avant d'écrire l'appel.
+**Jalon 7 en attente de validation :** tester avec une vraie clé (`.env` sur le Mac, puis projet UGOS après le tag). Ensuite jalon 8 (relecture globale).
 
 **Tests PWA automatisés** (jalon 5) : le panneau navigateur de Claude refuse les service workers ; on pilote un Chrome headless isolé (`--headless=new --remote-debugging-port=9333 --user-data-dir=<dossier temporaire>`) via le protocole DevTools depuis un petit script Node (WebSocket natif), contre un PocketBase de test qui sert `web/build` (`--publicDir=web/build`), puis on coupe ce serveur pour tester le hors-ligne. `Page.getInstallabilityErrors` vérifie l'installabilité.
 
@@ -209,6 +211,8 @@ docker compose logs -f
 - **Manifeste en `manifest.json`** (et non `.webmanifest`) : PocketBase servait `.webmanifest` en `text/plain`.
 - **Icône** : bocal crème à couvercle doré sur fond vert `#2f6b3a` ; PNG générés par `scripts/generer-icones.py`, favicon SVG du même dessin. Version « maskable » avec le motif dans la zone sûre.
 - **IA : API Anthropic (Claude)**, modèle configurable dans `.env`.
+- **Recettes (jalon 7)** : `POST /api/recipes` (collection `users`), corps `{ personnes 1–12, envie ≤ 200 car. }`. Le **serveur lit le stock lui-même** (le navigateur n'envoie pas la liste) : quantité > 0, produits déjà périmés exclus, tri par date (sans date à la fin), 80 produits max, identifiants courts `i1…`. Appel HTTP brut (`$http.send`, pas de SDK possible dans le JSVM) à `/v1/messages`, `anthropic-version: 2026-10-21`, modèle `ANTHROPIC_MODEL` (défaut `claude-opus-5-5`), `output_config: { effort: 'low', format: json_schema }`, `fallbacks: 'default'` + bêta `server-side-fallback-2026-07-01` (seulement pour les modèles qui l'acceptent), timeout 90 s (Cloudflare coupe à 100 s). Réponse revérifiée (`verifierReponse`) : textes bornés, recettes sans étapes ignorées, `ids_stock` inconnus ignorés puis remplacés par nom + jours restants. Erreurs : 400 stock vide, 502 erreur/refus/réponse inutilisable, 503 clé absente ou API saturée ; détail dans les journaux, jamais la clé. `ANTHROPIC_BASE_URL` = faux serveur pour les tests. Valeur d'exemple `COLLER_ICI…` traitée comme « pas de clé ».
+- **Dernières recettes** : copie dans `localStorage` (`garde-manger:recettes`), lisible hors ligne, effacée à la déconnexion. Onglet « Recettes » = 3e onglet de la barre du bas.
 - **PocketBase v0.40.6 épinglée** dans le `Dockerfile` (`ARG PB_VERSION`).
 - **Dev sur le Mac sans Docker** (`scripts/pocketbase-dev.sh`) : PocketBase est un simple binaire ; le script lit la version dans le `Dockerfile` pour rester aligné avec la prod. La cible de production est le NAS Ugreen (Docker + cloudflared).
 - **Dev Docker** : ports liés à `127.0.0.1` uniquement ; `node_modules` du conteneur dans un volume anonyme (binaires Linux et macOS différents).
