@@ -46,6 +46,7 @@ mon-garde-manger/
 ├── CLAUDE.md, README.md
 ├── Dockerfile                 # 3 étapes : web (build Node) → pocketbase (binaire vérifié SHA-256, sert au dev) → production (défaut)
 ├── docker-compose.yml         # PRODUCTION : pocketbase + cloudflared, aucun port publié
+├── docker-compose-ugos.yml    # même chose pour un « Projet » Docker UGOS (à coller, valeurs à remplacer, sans .env ni build)
 ├── docker-compose.dev.yml     # dev : pocketbase + web (Vite)
 ├── .env.example               # APP_URL, CLOUDFLARE_TUNNEL_TOKEN, OFF_CONTACT
 ├── .github/workflows/docker-build.yml  # tag v*.*.* → image ghcr.io/c3dr1c86/mon-garde-manger
@@ -223,5 +224,6 @@ docker compose logs -f
 - **Cache HTTP (`cache.pb.js`)** : `/_app/immutable/*` = 1 an `immutable` ; tout le reste de pb_public (`index.html`, `service-worker.js`, manifeste, icônes) = `no-cache` ; un fichier `/_app/…` absent renvoie un vrai 404 `no-store` (sinon repli SPA = index.html en 200, que Cloudflare garderait un an). Le dossier public est lu dans `$os.args` (`--publicDir`).
 - **Pas de Docker sur le Mac** : l'image n'a pas pu être construite localement ; chaque étape a été vérifiée à part (build propre depuis les seuls fichiers Git, sommes SHA-256, en-têtes de cache, `--origins`, YAML). Premier vrai build : sur le NAS.
 - **Déploiement comme le projet inventaire** : dépôt GitHub public `C3dr1c86/mon-garde-manger` ; un tag `v*.*.*` déclenche `.github/workflows/docker-build.yml`, qui publie `ghcr.io/c3dr1c86/mon-garde-manger:latest` (amd64) ; le NAS fait `git clone` puis `git pull && docker compose pull && docker compose up -d`. `build:` reste dans le compose en secours (`--build`). `.env` et `data/` restent sur le NAS, hors Git.
+- **NAS = Projet Docker UGOS** (méthode de Cédric, comme l'inventaire) : `docker-compose-ugos.yml` collé dans UGOS, image ghcr.io, volume absolu `/home/cedric/docker/mon-garde-manger/data/pb_data`, `container_name` fixes (`garde-manger-pocketbase`, `garde-manger-cloudflared`). Valeurs secrètes remplacées dans UGOS seulement (placeholders dans Git). Garder ce fichier aligné avec `docker-compose.yml`.
 - **⚠️ iCloud** : `~/Documents` est synchronisé par iCloud, qui crée des doublons (`data 2.db-wal`, `… 2.js` dans node_modules). Conseillé à Cédric de déplacer le projet hors de Documents (non fait, sa décision).
 - À traiter au jalon 8 : conteneur sans root (attention aux droits du dossier `./data` monté sur le NAS), `--encryptionEnv` éventuel, en-têtes de sécurité (CSP : autoriser `images.openfoodfacts.org`), Cloudflare Access sur `/_/` (documenté dans le README, à vérifier).

@@ -118,38 +118,43 @@ Dans [Cloudflare Zero Trust](https://one.dash.cloudflare.com) :
 
 > Un tunnel dédié garde l'application isolée de tes autres services (n8n…).
 
-### 2. Récupérer le projet sur le NAS (git)
+### 2. Démarrer : avec un « Projet » de l'app Docker de UGOS (recommandé)
 
-Le code est sur GitHub : https://github.com/C3dr1c86/mon-garde-manger. En SSH sur le NAS :
+Comme pour l'inventaire, pas besoin de copier le code sur le NAS : l'image est téléchargée
+depuis `ghcr.io` (construite par GitHub Actions).
+
+1. Dans UGOS : **Docker → Projet → Créer**.
+2. Nom : `mon-garde-manger` ; chemin : par exemple `/home/cedric/docker/mon-garde-manger`.
+3. Colle le contenu de [`docker-compose-ugos.yml`](docker-compose-ugos.yml), puis remplace les
+   deux valeurs marquées **À REMPLACER** :
+   - `--origins=https://garde-manger.ton-domaine.fr` → l'adresse de l'app (sans `/` final) ;
+   - `COLLER_ICI_LE_JETON_DU_TUNNEL` → le jeton copié à l'étape 1.
+4. Si ton utilisateur n'est pas `cedric`, adapte le chemin du volume `/home/cedric/...`.
+5. **Déployer**. Le conteneur `garde-manger-pocketbase` doit passer à « sain » (≈ 30 s),
+   puis `garde-manger-cloudflared` démarre.
+
+> Les secrets restent dans le projet UGOS, sur le NAS : ne recopie jamais le fichier rempli dans Git.
+
+### 3. Variante : en SSH avec git et un fichier `.env`
 
 ```bash
 git clone https://github.com/C3dr1c86/mon-garde-manger.git ~/docker/mon-garde-manger
-```
-
-> Dépôt privé ? git demandera un identifiant : ton nom d'utilisateur GitHub et, comme mot de
-> passe, un *personal access token* (GitHub → Settings → Developer settings → Fine-grained
-> tokens, accès en lecture seule à ce dépôt).
-
-Les secrets (`.env`) et les données (`data/`) ne sont jamais dans Git : ils restent sur le NAS.
-
-### 3. Configurer et démarrer
-
-En SSH sur le NAS :
-
-```bash
 cd ~/docker/mon-garde-manger
 cp .env.example .env
-nano .env          # APP_URL=https://garde-manger.ton-domaine.fr et CLOUDFLARE_TUNNEL_TOKEN=…
-docker compose pull   # télécharge l'image construite par GitHub
-docker compose up -d
-docker compose ps     # « pocketbase » doit passer à « healthy » (≈ 30 s)
+nano .env               # APP_URL=https://garde-manger.ton-domaine.fr et CLOUDFLARE_TUNNEL_TOKEN=…
+sudo docker compose pull && sudo docker compose up -d
+sudo docker compose ps  # « pocketbase » doit passer à « healthy » (≈ 30 s)
 ```
 
 ### 4. Compte administrateur et comptes de la famille
 
+En SSH sur le NAS (projet UGOS) :
+
 ```bash
-docker compose exec pocketbase /pb/pocketbase superuser upsert ton@email.fr 'UnMotDePasseSolide' --dir /pb/pb_data
+sudo docker exec garde-manger-pocketbase /pb/pocketbase superuser upsert ton@email.fr 'UnMotDePasseSolide' --dir /pb/pb_data
 ```
+
+(Variante git : `sudo docker compose exec pocketbase /pb/pocketbase superuser upsert …` dans le dossier du projet.)
 
 Puis sur `https://garde-manger.ton-domaine.fr/_/` :
 
@@ -178,9 +183,10 @@ Comme pour l'inventaire, l'image Docker est construite par **GitHub Actions** et
    ```
 2. Attendre la fin du workflow (≈ 3 min) : https://github.com/C3dr1c86/mon-garde-manger/actions
 3. Sur le NAS :
-   ```bash
-   cd ~/docker/mon-garde-manger && git pull && docker compose pull && docker compose up -d
-   ```
+   - **projet UGOS** : Docker → Projet → `mon-garde-manger` → **Arrêter**, puis **Construire / Déployer**
+     (UGOS retélécharge l'image `latest`) ; ou en SSH :
+     `sudo docker pull ghcr.io/c3dr1c86/mon-garde-manger:latest` puis redéployer le projet ;
+   - **variante git** : `cd ~/docker/mon-garde-manger && git pull && sudo docker compose pull && sudo docker compose up -d`.
 
 Les téléphones affichent « Nouvelle version disponible → Mettre à jour » à leur prochaine ouverture.
 Les données (`./data`) ne sont jamais touchées par une mise à jour.
@@ -189,7 +195,7 @@ Les données (`./data`) ne sont jamais touchées par une mise à jour.
 
 ### Sauvegardes
 
-Toutes les données sont dans `~/docker/mon-garde-manger/data/pb_data` (base SQLite + fichiers).
+Toutes les données sont dans `/home/cedric/docker/mon-garde-manger/data/pb_data` (base SQLite + fichiers).
 
 - **Sauvegardes automatiques PocketBase** : admin → **Settings → Backups** → activer
   (ex. tous les jours à 3 h, garder 7 sauvegardes). Elles sont rangées dans `data/pb_data/backups`.

@@ -1,0 +1,56 @@
+# ─────────────────────────────────────────────────────────────
+# Mon Garde-Manger — version pour un « Projet » de l'app Docker de UGOS (NAS Ugreen)
+#
+# À COPIER-COLLER dans UGOS : Docker → Projet → Créer → coller ce contenu,
+# puis remplacer les 2 valeurs marquées « À REMPLACER ».
+#
+# ⚠️ Ne jamais committer ce fichier avec les vraies valeurs : les secrets
+#    restent uniquement dans le projet UGOS (sur le NAS).
+#
+# Différences avec docker-compose.yml :
+#   - pas de fichier .env (UGOS ne le gère pas) → valeurs écrites directement ;
+#   - pas de « build » → l'image vient de ghcr.io (construite par GitHub Actions) ;
+#   - chemin absolu pour les données (sur le NAS).
+# Comme docker-compose.yml : AUCUN port publié, accès uniquement par le tunnel.
+# ─────────────────────────────────────────────────────────────
+
+services:
+  pocketbase:
+    image: ghcr.io/c3dr1c86/mon-garde-manger:latest
+    container_name: garde-manger-pocketbase
+    restart: unless-stopped
+    command:
+      - /pb/pocketbase
+      - serve
+      - --http=0.0.0.0:8090
+      - --dir=/pb/pb_data
+      - --migrationsDir=/pb/pb_migrations
+      - --hooksDir=/pb/pb_hooks
+      - --publicDir=/pb/pb_public
+      # À REMPLACER : l'adresse https de l'app, sans « / » final.
+      - --origins=https://garde-manger.ton-domaine.fr
+    environment:
+      # Facultatif : contact envoyé à Open Food Facts dans le User-Agent.
+      OFF_CONTACT: ""
+    volumes:
+      # Base SQLite, fichiers et sauvegardes (dossier créé automatiquement).
+      - /home/cedric/docker/mon-garde-manger/data/pb_data:/pb/pb_data
+    networks:
+      - garde-manger
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    container_name: garde-manger-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      # À REMPLACER : jeton du tunnel (Cloudflare Zero Trust, la chaîne après --token).
+      TUNNEL_TOKEN: "COLLER_ICI_LE_JETON_DU_TUNNEL"
+    depends_on:
+      pocketbase:
+        condition: service_healthy
+    networks:
+      - garde-manger
+
+networks:
+  garde-manger: {}
