@@ -140,11 +140,10 @@ En SSH sur le NAS :
 cd ~/docker/mon-garde-manger
 cp .env.example .env
 nano .env          # APP_URL=https://garde-manger.ton-domaine.fr et CLOUDFLARE_TUNNEL_TOKEN=…
-docker compose up -d --build
-docker compose ps  # « pocketbase » doit passer à « healthy » (≈ 30 s)
+docker compose pull   # télécharge l'image construite par GitHub
+docker compose up -d
+docker compose ps     # « pocketbase » doit passer à « healthy » (≈ 30 s)
 ```
-
-Le premier build prend quelques minutes (compilation du frontend dans Docker).
 
 ### 4. Compte administrateur et comptes de la famille
 
@@ -169,14 +168,24 @@ Cloudflare demandera alors un code envoyé par e-mail avant même d'afficher la 
 
 ### Mettre à jour l'application
 
-Sur le Mac, les modifications sont envoyées sur GitHub (`git push`), puis sur le NAS :
+Comme pour l'inventaire, l'image Docker est construite par **GitHub Actions** et publiée sur
+`ghcr.io/c3dr1c86/mon-garde-manger` : le NAS ne compile rien.
 
-```bash
-cd ~/docker/mon-garde-manger && git pull && docker compose up -d --build
-```
+1. Sur le Mac, publier une version :
+   ```bash
+   git push origin main
+   git tag v1.0.0 && git push origin v1.0.0
+   ```
+2. Attendre la fin du workflow (≈ 3 min) : https://github.com/C3dr1c86/mon-garde-manger/actions
+3. Sur le NAS :
+   ```bash
+   cd ~/docker/mon-garde-manger && git pull && docker compose pull && docker compose up -d
+   ```
 
 Les téléphones affichent « Nouvelle version disponible → Mettre à jour » à leur prochaine ouverture.
 Les données (`./data`) ne sont jamais touchées par une mise à jour.
+
+> Sans GitHub Actions, `docker compose up -d --build` construit l'image directement sur le NAS.
 
 ### Sauvegardes
 

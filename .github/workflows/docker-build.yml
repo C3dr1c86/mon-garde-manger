@@ -1,0 +1,54 @@
+# Construit l'image de production et la publie sur GitHub Container Registry
+# (ghcr.io/c3dr1c86/mon-garde-manger), comme pour le projet inventaire.
+# Déclenché par un tag de version (ex. : git tag v1.0.0 && git push origin v1.0.0)
+# ou à la main depuis l'onglet « Actions » de GitHub.
+# Le NAS n'a plus qu'à télécharger l'image (docker compose pull) : pas de
+# compilation du frontend sur le NAS.
+name: Image Docker
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   # pour publier sur ghcr.io avec le jeton fourni par GitHub
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connexion à ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Étiquettes de l'image (version, latest)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=sha,prefix=,format=short
+            type=raw,value=latest
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Construction et publication (amd64, comme le NAS)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: production
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

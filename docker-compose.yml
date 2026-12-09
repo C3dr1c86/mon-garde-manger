@@ -16,10 +16,13 @@ name: mon-garde-manger
 
 services:
   pocketbase:
+    # Image construite par GitHub Actions (.github/workflows/docker-build.yml)
+    # → sur le NAS : docker compose pull && docker compose up -d.
+    # « build » reste là en secours : docker compose up -d --build la construit sur place.
+    image: ghcr.io/c3dr1c86/mon-garde-manger:latest
     build:
       context: .
       target: production
-    image: mon-garde-manger:latest
     restart: unless-stopped
     # Même commande que l'image, avec en plus --origins : le navigateur
     # n'accepte les appels à l'API que depuis l'adresse officielle de l'app (CORS).
