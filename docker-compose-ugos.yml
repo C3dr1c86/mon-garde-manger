@@ -34,7 +34,8 @@ services:
       OFF_CONTACT: ""
     volumes:
       # Base SQLite, fichiers et sauvegardes (dossier créé automatiquement).
-      - /home/cedric/docker/mon-garde-manger/data/pb_data:/pb/pb_data
+      # Chemin du projet UGOS (avec espaces → entre guillemets).
+      - "/volume1/docker/mon garde manger/data/pb_data:/pb/pb_data"
     networks:
       - garde-manger
 

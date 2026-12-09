@@ -124,12 +124,12 @@ Comme pour l'inventaire, pas besoin de copier le code sur le NAS : l'image est t
 depuis `ghcr.io` (construite par GitHub Actions).
 
 1. Dans UGOS : **Docker → Projet → Créer**.
-2. Nom : `mon-garde-manger` ; chemin : par exemple `/home/cedric/docker/mon-garde-manger`.
+2. Nom : `mon-garde-manger` ; chemin : `/volume1/docker/mon garde manger`.
 3. Colle le contenu de [`docker-compose-ugos.yml`](docker-compose-ugos.yml), puis remplace les
    deux valeurs marquées **À REMPLACER** :
    - `--origins=https://garde-manger.ton-domaine.fr` → l'adresse de l'app (sans `/` final) ;
    - `COLLER_ICI_LE_JETON_DU_TUNNEL` → le jeton copié à l'étape 1.
-4. Si ton utilisateur n'est pas `cedric`, adapte le chemin du volume `/home/cedric/...`.
+4. Si le projet est dans un autre dossier, adapte le chemin du volume (`/volume1/docker/mon garde manger/data/pb_data`).
 5. **Déployer**. Le conteneur `garde-manger-pocketbase` doit passer à « sain » (≈ 30 s),
    puis `garde-manger-cloudflared` démarre.
 
@@ -195,7 +195,7 @@ Les données (`./data`) ne sont jamais touchées par une mise à jour.
 
 ### Sauvegardes
 
-Toutes les données sont dans `/home/cedric/docker/mon-garde-manger/data/pb_data` (base SQLite + fichiers).
+Toutes les données sont dans `/volume1/docker/mon garde manger/data/pb_data` (base SQLite + fichiers).
 
 - **Sauvegardes automatiques PocketBase** : admin → **Settings → Backups** → activer
   (ex. tous les jours à 3 h, garder 7 sauvegardes). Elles sont rangées dans `data/pb_data/backups`.
