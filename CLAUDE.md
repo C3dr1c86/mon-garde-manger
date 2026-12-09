@@ -168,7 +168,7 @@ docker compose logs -f
 | 3. CRUD stock, tri, badges, filtres, recherche | ✅ validé | `0777be6` |
 | 4. Scanner + Open Food Facts | ✅ validé | `12f2ae3` |
 | 5. PWA | ✅ validé | `bc03837`, `f07d0ab` (proxy Vite) |
-| 6. Production Docker + cloudflared | ✅ livré, **en attente de validation de Cédric** (déploiement réel sur le NAS à faire par Cédric) | voir `git log` |
+| 6. Production Docker + cloudflared | ✅ validé (déployé sur le NAS par Projet UGOS, testé sur iPhone : installation, scanner, hors ligne) | `c2d0ff9` → `12a8027`, tag `v1.0.0` |
 | 7. Recettes IA | ⏭️ prochain | |
 | 8. Relecture globale | à faire | |
 
@@ -222,7 +222,8 @@ docker compose logs -f
 - **Binaire PocketBase vérifié** au build : sommes SHA-256 amd64/arm64 inscrites dans le `Dockerfile` (à mettre à jour avec `PB_VERSION`). Fait au jalon 6 plutôt qu'au 8.
 - **CORS** : `--origins=${APP_URL}` en production (fait au jalon 6). En dev, `*` (même origine via le proxy Vite de toute façon).
 - **Cache HTTP (`cache.pb.js`)** : `/_app/immutable/*` = 1 an `immutable` ; tout le reste de pb_public (`index.html`, `service-worker.js`, manifeste, icônes) = `no-cache` ; un fichier `/_app/…` absent renvoie un vrai 404 `no-store` (sinon repli SPA = index.html en 200, que Cloudflare garderait un an). Le dossier public est lu dans `$os.args` (`--publicDir`).
-- **Pas de Docker sur le Mac** : l'image n'a pas pu être construite localement ; chaque étape a été vérifiée à part (build propre depuis les seuls fichiers Git, sommes SHA-256, en-têtes de cache, `--origins`, YAML). Premier vrai build : sur le NAS.
+- **Pas de Docker sur le Mac** : l'image est construite par GitHub Actions (premier build réussi le 9 déc. 2026, image publique sur ghcr.io).
+- **Production** : base du NAS repartie de zéro (les données de dev du Mac n'ont pas été transférées). Premier administrateur créé par le lien `pbinstal` des journaux du conteneur. Sur iPhone, installation par Safari → Partager → « Sur l'écran d'accueil » (pas de bouton Installer sur iOS).
 - **Déploiement comme le projet inventaire** : dépôt GitHub public `C3dr1c86/mon-garde-manger` ; un tag `v*.*.*` déclenche `.github/workflows/docker-build.yml`, qui publie `ghcr.io/c3dr1c86/mon-garde-manger:latest` (amd64) ; le NAS fait `git clone` puis `git pull && docker compose pull && docker compose up -d`. `build:` reste dans le compose en secours (`--build`). `.env` et `data/` restent sur le NAS, hors Git.
 - **NAS = Projet Docker UGOS** (méthode de Cédric, comme l'inventaire) : `docker-compose-ugos.yml` collé dans UGOS, image ghcr.io, volume absolu `"/volume1/docker/mon garde manger/data/pb_data"` (espaces → guillemets), `container_name` fixes (`garde-manger-pocketbase`, `garde-manger-cloudflared`). Valeurs secrètes remplacées dans UGOS seulement (placeholders dans Git). Garder ce fichier aligné avec `docker-compose.yml`.
 - **⚠️ iCloud** : `~/Documents` est synchronisé par iCloud, qui crée des doublons (`data 2.db-wal`, `… 2.js` dans node_modules). Conseillé à Cédric de déplacer le projet hors de Documents (non fait, sa décision).
