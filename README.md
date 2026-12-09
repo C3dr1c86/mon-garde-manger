@@ -118,13 +118,19 @@ Dans [Cloudflare Zero Trust](https://one.dash.cloudflare.com) :
 
 > Un tunnel dédié garde l'application isolée de tes autres services (n8n…).
 
-### 2. Copier le projet sur le NAS
+### 2. Récupérer le projet sur le NAS (git)
 
-Depuis le Mac (adapter l'utilisateur, l'adresse du NAS et le dossier) :
+Le code est sur GitHub : https://github.com/C3dr1c86/mon-garde-manger. En SSH sur le NAS :
 
 ```bash
-rsync -av --exclude node_modules --exclude .svelte-kit --exclude /web/build --exclude /data --exclude /.bin --exclude /.env --exclude .git --exclude "* 2*" ~/Documents/claude/mon-garde-manger/ utilisateur@192.168.1.37:~/docker/mon-garde-manger/
+git clone https://github.com/C3dr1c86/mon-garde-manger.git ~/docker/mon-garde-manger
 ```
+
+> Dépôt privé ? git demandera un identifiant : ton nom d'utilisateur GitHub et, comme mot de
+> passe, un *personal access token* (GitHub → Settings → Developer settings → Fine-grained
+> tokens, accès en lecture seule à ce dépôt).
+
+Les secrets (`.env`) et les données (`data/`) ne sont jamais dans Git : ils restent sur le NAS.
 
 ### 3. Configurer et démarrer
 
@@ -163,10 +169,10 @@ Cloudflare demandera alors un code envoyé par e-mail avant même d'afficher la 
 
 ### Mettre à jour l'application
 
-Recopier le projet (étape 2), puis sur le NAS :
+Sur le Mac, les modifications sont envoyées sur GitHub (`git push`), puis sur le NAS :
 
 ```bash
-cd ~/docker/mon-garde-manger && docker compose up -d --build
+cd ~/docker/mon-garde-manger && git pull && docker compose up -d --build
 ```
 
 Les téléphones affichent « Nouvelle version disponible → Mettre à jour » à leur prochaine ouverture.
