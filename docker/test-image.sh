@@ -19,8 +19,11 @@ NOM=garde-manger-test
 DONNEES="$(mktemp -d)"
 UID_ATTENDU=10001
 
-echec() { echo "✘ $*" >&2; docker logs "$NOM" >&2 || true; docker rm -f "$NOM" >/dev/null 2>&1 || true; exit 1; }
+# « ::error:: » : message affiché dans les annotations GitHub (lisibles sans se connecter).
+echec() { echo "::error::$*"; echo "✘ $*" >&2; docker logs "$NOM" >&2 || true; docker rm -f "$NOM" >/dev/null 2>&1 || true; exit 1; }
 ok() { echo "✔ $*"; }
+# Arrêt imprévu (set -e) : on le signale aussi dans les annotations GitHub.
+trap 'code=$?; [ "$code" -eq 0 ] || echo "::error::test de l image interrompu (code $code), voir le journal"' EXIT
 
 # Données « anciennes », créées par root comme avant le passage sans root.
 sudo touch "$DONNEES/ancien-fichier"
@@ -42,15 +45,17 @@ done
 ok "PocketBase démarre (healthy)"
 
 # Processus PocketBase : UID vu depuis l'hôte.
-UID_PB="$(docker top "$NOM" -eo uid,comm | awk '$2 == "pocketbase" { print $1 }')"
+# (docker top exige la colonne pid dans les options de ps.)
+UID_PB="$(docker top "$NOM" -eo pid,uid,comm | awk '$3 == "pocketbase" { print $2 }')" || echec "docker top a échoué"
 [ "$UID_PB" = "$UID_ATTENDU" ] || echec "PocketBase tourne avec l'UID « $UID_PB » au lieu de $UID_ATTENDU"
 ok "PocketBase tourne sans root (UID $UID_PB)"
 
-[ "$(stat -c %u "$DONNEES/ancien-fichier")" = "$UID_ATTENDU" ] || echec "anciennes données non reprises"
-[ "$(stat -c %u "$DONNEES/data.db")" = "$UID_ATTENDU" ] || echec "base créée avec un mauvais propriétaire"
+# sudo : le dossier temporaire (droits 700) appartient maintenant à l'UID 10001.
+[ "$(sudo stat -c %u "$DONNEES/ancien-fichier")" = "$UID_ATTENDU" ] || echec "anciennes données non reprises"
+[ "$(sudo stat -c %u "$DONNEES/data.db")" = "$UID_ATTENDU" ] || echec "base créée avec un mauvais propriétaire"
 ok "Dossier des données attribué à l'utilisateur pocketbase"
 
-ENTETES="$(docker exec "$NOM" wget -q -S -O /dev/null http://127.0.0.1:8090/ 2>&1)"
+ENTETES="$(docker exec "$NOM" wget -q -S -O /dev/null http://127.0.0.1:8090/ 2>&1)" || echec "page d'accueil inaccessible"
 for e in Content-Security-Policy X-Content-Type-Options Referrer-Policy Permissions-Policy X-Frame-Options; do
 	echo "$ENTETES" | grep -qi "^ *$e:" || echec "en-tête $e absent"
 done
