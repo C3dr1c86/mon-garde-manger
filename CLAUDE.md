@@ -47,14 +47,17 @@ mon-garde-manger/
 ├── Dockerfile                 # étape « pocketbase » (+ build du frontend au jalon 6)
 ├── docker-compose.dev.yml     # dev : pocketbase + web (Vite)
 ├── scripts/pocketbase-dev.sh  # PocketBase en dev sans Docker
+├── scripts/generer-icones.py  # régénère web/static/icons/*.png (Pillow)
 ├── .bin/                      # (ignoré) binaire PocketBase local
 ├── data/                      # (ignoré) pb_data : base SQLite et fichiers
 ├── pocketbase/
 │   ├── pb_migrations/         # schéma des collections, versionné
 │   └── pb_hooks/              # code serveur : off.pb.js (route /api/off/{code}) + off_outils.js (require)
 └── web/                       # SvelteKit 3 / Svelte 5 (runes), JavaScript
+    ├── static/                # manifest.json, favicon.svg, icons/ (192, 512, maskable, apple-touch)
     └── src/
-        ├── app.html, app.css  # page HTML (lang="fr") et styles globaux
+        ├── app.html, app.css  # page HTML (lang="fr", manifeste, icônes) et styles globaux
+        ├── service-worker.js  # cache de la coquille de l'app (jamais l'API)
         ├── lib/
         │   ├── pocketbase.js        # client PocketBase unique (autoCancellation désactivée)
         │   ├── session.svelte.js    # état de connexion réactif (connecter, deconnecter, rafraichirSession)
@@ -63,13 +66,15 @@ mon-garde-manger/
         │   ├── emplacements.js      # emplacements (= valeurs du select PocketBase) et unités proposées
         │   ├── erreurs.js           # messageErreur (FR), echecChargement (pour les load)
         │   ├── format.js            # formaterQuantite (« 0,5 kg »)
-        │   └── components/          # BadgePeremption, ChampsArticle (formulaire partagé), Scanner (caméra)
+        │   ├── horsligne.js         # copie locale du dernier stock (localStorage), effacée à la déconnexion
+        │   ├── pwa.svelte.js        # état en ligne/hors ligne + « Nouvelle version disponible »
+        │   └── components/          # BadgePeremption, ChampsArticle (formulaire partagé), Scanner (caméra), AvisCopie (avis hors ligne)
         └── routes/
             ├── +layout.js           # SPA (ssr = false) + garde de route → /connexion
             ├── +layout.svelte       # en-tête, barre d'onglets du bas, rafraîchissement du jeton
             ├── +error.svelte        # page d'erreur en français
             ├── +page.js/.svelte     # liste du stock : tri, badges, filtres, recherche
-            ├── ajouter/             # ajout : code-barres (scan ou saisie) → fiche pré-remplie, ou saisie manuelle
+            ├── ajouter/             # (hors ligne : page d'erreur explicite) ajout : code-barres (scan ou saisie) → fiche pré-remplie, ou saisie manuelle
             ├── article/[id]/        # détail : −1/+1, modifier, supprimer (confirmation en 2 temps)
             └── connexion/           # page de connexion
 ```
@@ -155,9 +160,10 @@ docker compose logs -f
 | 1. Squelette + dev | ✅ validé | `ebe4aca`, `ab78a0c` (script dev sans Docker) |
 | 2. Collections, règles, auth | ✅ validé | `41b73f1` |
 | 3. CRUD stock, tri, badges, filtres, recherche | ✅ validé | `0777be6` |
-| 4. Scanner + Open Food Facts | ✅ livré, **en attente de validation de Cédric** (scan réel à tester sur téléphone) | voir `git log` |
-| 5. PWA | ⏭️ prochain | |
-| 6 → 8 | à faire | |
+| 4. Scanner + Open Food Facts | ✅ validé | `12f2ae3` |
+| 5. PWA | ✅ livré, **en attente de validation de Cédric** | voir `git log` |
+| 6. Production Docker + cloudflared | ⏭️ prochain | |
+| 7 → 8 | à faire | |
 
 **Pour reprendre une session :**
 1. Lire ce fichier, puis `git log --oneline` dans `~/Documents/claude/mon-garde-manger`.
@@ -165,7 +171,9 @@ docker compose logs -f
 3. Environnement de travail de Claude (depuis le jalon 4) : directement sur le Mac (Claude Code, app de bureau). Pour tester sans toucher à `data/`, lancer une 2e instance PocketBase sur une base vide dans un dossier temporaire (port 8091, superuser créé par `superuser upsert`, utilisateur créé via l'API) et un Vite de test (`PB_URL=http://127.0.0.1:8091 npx vite dev --port 5174 --strictPort --bypass-lock`). Le panneau navigateur de Claude bloque la caméra : le scan réel se teste sur le téléphone de Cédric.
 4. Commit : `git -c user.name="Cédric Mauguin" -c user.email="C3dr1c86@users.noreply.github.com" commit` (identité non enregistrée dans le dépôt).
 
-**Prochain jalon (5) — PWA :** manifest, icônes, service worker, stock consultable hors ligne (lecture seule). Penser aux images Open Food Facts (domaine externe `images.openfoodfacts.org`) pour le cache et la future CSP.
+**Prochain jalon (6) — production :** Dockerfile multi-étapes (build du frontend → `pb_public`), `docker-compose.yml` avec `cloudflared` (aucun port publié), `.env.example` (dont `OFF_CONTACT`), README de déploiement sur le NAS Ugreen. Le service worker exige HTTPS : fourni par Cloudflare. Vérifier que `/service-worker.js` et `index.html` ne sont pas mis en cache trop longtemps par Cloudflare (sinon les mises à jour tardent).
+
+**Tests PWA automatisés** (jalon 5) : le panneau navigateur de Claude refuse les service workers ; on pilote un Chrome headless isolé (`--headless=new --remote-debugging-port=9333 --user-data-dir=<dossier temporaire>`) via le protocole DevTools depuis un petit script Node (WebSocket natif), contre un PocketBase de test qui sert `web/build` (`--publicDir=web/build`), puis on coupe ce serveur pour tester le hors-ligne. `Page.getInstallabilityErrors` vérifie l'installabilité.
 
 ## Décisions
 
@@ -186,6 +194,11 @@ docker compose logs -f
 - **Stock partagé** par tous les comptes (usage familial, un seul foyer). Inscription publique désactivée : comptes créés par l'administrateur.
 - **`barcode` unique seulement quand il est renseigné** (index partiel) : plusieurs produits saisis à la main peuvent ne pas avoir de code-barres.
 - **Hors ligne = consultation seule** du dernier stock chargé (pas de synchronisation d'écritures).
+- **PWA sans dépendance** : service worker natif de SvelteKit 3 (`src/service-worker.js`, enregistré automatiquement ; SvelteKit 3 a supprimé `$service-worker` → `immutable`/`assets` de `$app/manifest`, `version` de `$app/environment`, `self` de `$app/service-worker`). Pas de vite-plugin-pwa ni Workbox.
+- **Service worker = coquille seulement** : précache de `/` (index.html) + fichiers du build + `static/` ; pages ouvertes en « réseau d'abord, coquille en secours » ; **`/api/` et `/_/` jamais interceptés**. Les données hors ligne sont gérées par l'app (`horsligne.js`) : copie du dernier `getFullList` du stock dans `localStorage` (`garde-manger:stock`), relue seulement sur erreur réseau (statut 0), avec sa date affichée (`AvisCopie`). Effacée quand le jeton disparaît (déconnexion ou session révoquée).
+- **Mises à jour de l'app** : la nouvelle version attend (pas de `skipWaiting` automatique) ; bandeau « Nouvelle version disponible → Mettre à jour » (`SKIP_WAITING` puis rechargement sur `controllerchange`). Vérification à chaque retour au premier plan (`reg.update()`).
+- **Manifeste en `manifest.json`** (et non `.webmanifest`) : PocketBase servait `.webmanifest` en `text/plain`.
+- **Icône** : bocal crème à couvercle doré sur fond vert `#2f6b3a` ; PNG générés par `scripts/generer-icones.py`, favicon SVG du même dessin. Version « maskable » avec le motif dans la zone sûre.
 - **IA : API Anthropic (Claude)**, modèle configurable dans `.env`.
 - **PocketBase v0.40.6 épinglée** dans le `Dockerfile` (`ARG PB_VERSION`).
 - **Dev sur le Mac sans Docker** (`scripts/pocketbase-dev.sh`) : PocketBase est un simple binaire ; le script lit la version dans le `Dockerfile` pour rester aligné avec la prod. La cible de production est le NAS Ugreen (Docker + cloudflared).

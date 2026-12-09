@@ -5,6 +5,7 @@
  */
 import { pb } from './pocketbase.js';
 import { comparerParPeremption, jourCalendaire, versDatePocketBase } from './peremption.js';
+import { estErreurReseau, lireStock, sauverStock } from './horsligne.js';
 
 /**
  * @typedef {Object} Produit
@@ -52,20 +53,45 @@ function versArticle(r) {
  * Charge TOUT le stock, trié par date de péremption.
  * `expand: 'product'` : PocketBase joint le produit à chaque article
  * (une seule requête au lieu d'une par article).
- * @returns {Promise<Article[]>}
+ *
+ * Sans réseau, renvoie la dernière copie enregistrée dans le navigateur,
+ * avec sa date (`copieDu`) ; `copieDu` vaut null quand les données sont fraîches.
+ * @returns {Promise<{ articles: Article[], copieDu: string | null }>}
  */
 export async function chargerStock() {
-	const enregistrements = await pb.collection('stock_items').getFullList({ expand: 'product' });
-	// Tri côté navigateur : PocketBase placerait les articles sans date en premier.
+	try {
+		const enregistrements = await pb.collection('stock_items').getFullList({ expand: 'product' });
+		sauverStock(enregistrements);
+		return { articles: trier(enregistrements), copieDu: null };
+	} catch (e) {
+		const copie = estErreurReseau(e) ? lireStock() : null;
+		if (!copie) throw e;
+		return { articles: trier(copie.enregistrements), copieDu: copie.date };
+	}
+}
+
+/**
+ * Tri côté navigateur : PocketBase placerait les articles sans date en premier.
+ * @param {import('pocketbase').RecordModel[]} enregistrements
+ */
+function trier(enregistrements) {
 	return enregistrements.map(versArticle).sort(comparerParPeremption);
 }
 
 /**
+ * Un article (hors ligne : depuis la dernière copie du stock).
  * @param {string} id
- * @returns {Promise<Article>}
+ * @returns {Promise<{ article: Article, copieDu: string | null }>}
  */
 export async function chargerArticle(id) {
-	return versArticle(await pb.collection('stock_items').getOne(id, { expand: 'product' }));
+	try {
+		return { article: versArticle(await pb.collection('stock_items').getOne(id, { expand: 'product' })), copieDu: null };
+	} catch (e) {
+		const copie = estErreurReseau(e) ? lireStock() : null;
+		const trouve = copie?.enregistrements.find((r) => r.id === id);
+		if (!copie || !trouve) throw e;
+		return { article: versArticle(trouve), copieDu: copie.date };
+	}
 }
 
 /**

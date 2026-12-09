@@ -6,7 +6,8 @@ import { echecChargement } from '#lib/erreurs.js';
 // SvelteKit la relance à chaque fois qu'on revient sur cette page.
 export async function load() {
 	try {
-		return { articles: await chargerStock() };
+		// { articles, copieDu } : copieDu est la date de la copie locale si on est hors ligne.
+		return await chargerStock();
 	} catch (e) {
 		echecChargement(e);
 	}

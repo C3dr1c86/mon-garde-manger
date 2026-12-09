@@ -2,13 +2,14 @@
 	// Page d'accueil : la liste du stock.
 	// Le filtre par emplacement et la recherche se font dans le navigateur,
 	// sur la liste déjà chargée : c'est instantané.
+	import AvisCopie from '#lib/components/AvisCopie.svelte';
 	import BadgePeremption from '#lib/components/BadgePeremption.svelte';
 	import { EMPLACEMENTS, libelleEmplacement } from '#lib/emplacements.js';
 	import { etatPeremption } from '#lib/peremption.js';
 	import { formaterQuantite } from '#lib/format.js';
 	import { normaliser } from '#lib/stock.js';
 
-	/** @type {{ data: { articles: import('#lib/stock.js').Article[] } }} */
+	/** @type {{ data: { articles: import('#lib/stock.js').Article[], copieDu: string | null } }} */
 	let { data } = $props();
 
 	let recherche = $state('');
@@ -47,6 +48,8 @@
 
 <main>
 	<h1>Mon stock</h1>
+
+	{#if data.copieDu}<AvisCopie copieDu={data.copieDu} />{/if}
 
 	{#if data.articles.length === 0}
 		<div class="carte vide">

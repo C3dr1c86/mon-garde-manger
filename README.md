@@ -68,6 +68,21 @@ lance PocketBase avec la variable `OFF_CONTACT` (facultatif) :
 OFF_CONTACT=ton@email.fr ./scripts/pocketbase-dev.sh
 ```
 
+### Installer l'application sur le téléphone (PWA)
+
+L'application s'installe comme une app (icône sur l'écran d'accueil, plein écran) et le
+stock reste **consultable sans réseau** (dernier stock chargé, en lecture seule).
+
+- **iPhone (Safari)** : bouton Partager → « Sur l'écran d'accueil ».
+- **Android (Chrome)** : menu ⋮ → « Installer l'application ».
+
+L'installation et le mode hors ligne ne fonctionnent qu'en HTTPS : en production (via
+Cloudflare), ou en dev avec `npm run dev:telephone`. Le service worker n'est actif qu'avec
+l'app construite (`npm run build`) ; en `npm run dev`, il ne met rien en cache.
+
+Quand une nouvelle version est déployée, un bandeau « Nouvelle version disponible » propose
+de mettre à jour.
+
 ## Développement avec Docker (facultatif)
 
 Sur une machine qui a Docker (Docker Desktop, ou le NAS) :

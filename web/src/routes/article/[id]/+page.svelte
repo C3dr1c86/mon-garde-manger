@@ -1,13 +1,14 @@
 <script>
 	// Détail d'un article : consommer (−1 / +1), modifier, supprimer.
 	import { goto } from '$app/navigation';
+	import AvisCopie from '#lib/components/AvisCopie.svelte';
 	import BadgePeremption from '#lib/components/BadgePeremption.svelte';
 	import ChampsArticle from '#lib/components/ChampsArticle.svelte';
 	import { changerQuantite, modifierArticle, supprimerArticle } from '#lib/stock.js';
 	import { formaterQuantite } from '#lib/format.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
-	/** @type {{ data: { article: import('#lib/stock.js').Article } }} */
+	/** @type {{ data: { article: import('#lib/stock.js').Article, copieDu: string | null } }} */
 	let { data } = $props();
 
 	const article = $derived(data.article);
@@ -73,6 +74,8 @@
 		{article.produit.name}
 		{#if article.produit.brand}<span class="marque">{article.produit.brand}</span>{/if}
 	</h1>
+
+	{#if data.copieDu}<AvisCopie copieDu={data.copieDu} />{/if}
 	<p><BadgePeremption jour={saisie.jour} /></p>
 
 	<!-- Consommation rapide -->
