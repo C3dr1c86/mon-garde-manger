@@ -37,7 +37,9 @@ export default defineConfig({
 		// donc aucun problème de CORS et le même code partout.
 		proxy: {
 			'/api': PB_URL, // API REST + temps réel
-			'/_': PB_URL // interface d'administration PocketBase
+			// Interface d'administration PocketBase. Attention : '/_/' avec la barre finale,
+			// sinon la règle attraperait aussi '/_app/…', les fichiers de l'app construite.
+			'/_/': PB_URL
 		}
 	}
 });
