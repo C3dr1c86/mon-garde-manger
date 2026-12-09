@@ -6,7 +6,7 @@ stock, dates de péremption, scan de code-barres et idées de recettes.
 Auto-hébergée avec Docker (PocketBase + SvelteKit), exposée via Cloudflare Tunnel.
 
 > Projet en cours de construction, jalon par jalon (voir `CLAUDE.md`).
-> Le guide de déploiement en production (NAS + Docker) arrivera au jalon 6.
+> Déploiement en production sur le NAS : voir [Mise en production](#mise-en-production-nas--docker--cloudflare-tunnel).
 
 ## Développement sur le Mac (sans Docker)
 
@@ -94,3 +94,97 @@ docker compose -f docker-compose.dev.yml exec pocketbase \
 ```
 
 Les ports sont liés à `127.0.0.1` : l'app n'est accessible que depuis la machine elle-même.
+
+## Mise en production (NAS + Docker + Cloudflare Tunnel)
+
+```
+Téléphone ──https──▶ Cloudflare ──tunnel──▶ cloudflared ──▶ pocketbase:8090  (sur le NAS)
+```
+
+Deux conteneurs (`docker-compose.yml`) : **pocketbase** (toute l'application) et
+**cloudflared** (le tunnel). **Aucun port n'est ouvert sur le NAS ni sur la box** : on
+n'accède à l'application que par l'adresse https du tunnel.
+
+### 1. Créer le tunnel Cloudflare (une fois)
+
+Dans [Cloudflare Zero Trust](https://one.dash.cloudflare.com) :
+
+1. **Networks → Tunnels → Create a tunnel** → type **Cloudflared** → nom : `garde-manger`.
+2. À l'étape « Install connector », copie le **jeton** : la longue chaîne après `--token`
+   dans la commande affichée (inutile d'exécuter la commande).
+3. **Public Hostname** (ou « Published application routes ») :
+   - Subdomain : `garde-manger` · Domain : ton domaine
+   - Service : type **HTTP**, URL **`pocketbase:8090`**
+
+> Un tunnel dédié garde l'application isolée de tes autres services (n8n…).
+
+### 2. Copier le projet sur le NAS
+
+Depuis le Mac (adapter l'utilisateur, l'adresse du NAS et le dossier) :
+
+```bash
+rsync -av --exclude node_modules --exclude .svelte-kit --exclude /web/build --exclude /data --exclude /.bin --exclude /.env --exclude .git --exclude "* 2*" ~/Documents/claude/mon-garde-manger/ utilisateur@192.168.1.37:~/docker/mon-garde-manger/
+```
+
+### 3. Configurer et démarrer
+
+En SSH sur le NAS :
+
+```bash
+cd ~/docker/mon-garde-manger
+cp .env.example .env
+nano .env          # APP_URL=https://garde-manger.ton-domaine.fr et CLOUDFLARE_TUNNEL_TOKEN=…
+docker compose up -d --build
+docker compose ps  # « pocketbase » doit passer à « healthy » (≈ 30 s)
+```
+
+Le premier build prend quelques minutes (compilation du frontend dans Docker).
+
+### 4. Compte administrateur et comptes de la famille
+
+```bash
+docker compose exec pocketbase /pb/pocketbase superuser upsert ton@email.fr 'UnMotDePasseSolide' --dir /pb/pb_data
+```
+
+Puis sur `https://garde-manger.ton-domaine.fr/_/` :
+
+1. **Settings → Application** : renseigne l'**Application URL** (la même que `APP_URL`).
+2. Collection **users → New record** pour chaque membre de la famille (coche **verified**).
+
+Ouvre ensuite `https://garde-manger.ton-domaine.fr` sur le téléphone, connecte-toi et
+installe l'application (voir plus haut). Le scanner fonctionne directement : le HTTPS est fourni par Cloudflare.
+
+### 5. Recommandé : protéger l'administration
+
+L'interface `/_/` est protégée par mot de passe, mais elle est visible depuis Internet.
+Pour la réserver à toi seul : Zero Trust → **Access → Applications → Add → Self-hosted**,
+domaine `garde-manger.ton-domaine.fr`, chemin **`_/`**, règle « Emails : ton adresse ».
+Cloudflare demandera alors un code envoyé par e-mail avant même d'afficher la page.
+
+### Mettre à jour l'application
+
+Recopier le projet (étape 2), puis sur le NAS :
+
+```bash
+cd ~/docker/mon-garde-manger && docker compose up -d --build
+```
+
+Les téléphones affichent « Nouvelle version disponible → Mettre à jour » à leur prochaine ouverture.
+Les données (`./data`) ne sont jamais touchées par une mise à jour.
+
+### Sauvegardes
+
+Toutes les données sont dans `~/docker/mon-garde-manger/data/pb_data` (base SQLite + fichiers).
+
+- **Sauvegardes automatiques PocketBase** : admin → **Settings → Backups** → activer
+  (ex. tous les jours à 3 h, garder 7 sauvegardes). Elles sont rangées dans `data/pb_data/backups`.
+- Inclure le dossier `data/` dans la sauvegarde du NAS (copie hors du NAS de préférence).
+
+### Commandes utiles
+
+```bash
+docker compose logs -f pocketbase     # journaux de l'application
+docker compose logs -f cloudflared    # journaux du tunnel (« Registered tunnel connection »)
+docker compose restart                # redémarrer
+docker compose down                   # arrêter (les données restent dans ./data)
+```

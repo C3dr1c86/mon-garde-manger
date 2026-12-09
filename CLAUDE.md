@@ -44,15 +44,17 @@ Navigateur ──HTTPS──▶ Cloudflare ──tunnel──▶ cloudflared ─
 ```
 mon-garde-manger/
 ├── CLAUDE.md, README.md
-├── Dockerfile                 # étape « pocketbase » (+ build du frontend au jalon 6)
+├── Dockerfile                 # 3 étapes : web (build Node) → pocketbase (binaire vérifié SHA-256, sert au dev) → production (défaut)
+├── docker-compose.yml         # PRODUCTION : pocketbase + cloudflared, aucun port publié
 ├── docker-compose.dev.yml     # dev : pocketbase + web (Vite)
+├── .env.example               # APP_URL, CLOUDFLARE_TUNNEL_TOKEN, OFF_CONTACT
 ├── scripts/pocketbase-dev.sh  # PocketBase en dev sans Docker
 ├── scripts/generer-icones.py  # régénère web/static/icons/*.png (Pillow)
 ├── .bin/                      # (ignoré) binaire PocketBase local
 ├── data/                      # (ignoré) pb_data : base SQLite et fichiers
 ├── pocketbase/
 │   ├── pb_migrations/         # schéma des collections, versionné
-│   └── pb_hooks/              # code serveur : off.pb.js (route /api/off/{code}) + off_outils.js (require)
+│   └── pb_hooks/              # code serveur : off.pb.js (/api/off/{code}) + off_outils.js (require), cache.pb.js (en-têtes Cache-Control)
 └── web/                       # SvelteKit 3 / Svelte 5 (runes), JavaScript
     ├── static/                # manifest.json, favicon.svg, icons/ (192, 512, maskable, apple-touch)
     └── src/
@@ -148,8 +150,9 @@ docker compose -f docker-compose.dev.yml up --build
 docker compose -f docker-compose.dev.yml exec pocketbase \
   /pb/pocketbase superuser upsert admin@exemple.fr 'MotDePasse' --dir /pb/pb_data
 
-# Production (jalon 6)
-docker compose up -d --build
+# Production (sur le NAS, voir README « Mise en production »)
+cp .env.example .env && docker compose up -d --build
+docker compose exec pocketbase /pb/pocketbase superuser upsert admin@exemple.fr 'MotDePasse' --dir /pb/pb_data
 docker compose logs -f
 ```
 
@@ -161,9 +164,10 @@ docker compose logs -f
 | 2. Collections, règles, auth | ✅ validé | `41b73f1` |
 | 3. CRUD stock, tri, badges, filtres, recherche | ✅ validé | `0777be6` |
 | 4. Scanner + Open Food Facts | ✅ validé | `12f2ae3` |
-| 5. PWA | ✅ livré, **en attente de validation de Cédric** | voir `git log` |
-| 6. Production Docker + cloudflared | ⏭️ prochain | |
-| 7 → 8 | à faire | |
+| 5. PWA | ✅ validé | `bc03837`, `f07d0ab` (proxy Vite) |
+| 6. Production Docker + cloudflared | ✅ livré, **en attente de validation de Cédric** (déploiement réel sur le NAS à faire par Cédric) | voir `git log` |
+| 7. Recettes IA | ⏭️ prochain | |
+| 8. Relecture globale | à faire | |
 
 **Pour reprendre une session :**
 1. Lire ce fichier, puis `git log --oneline` dans `~/Documents/claude/mon-garde-manger`.
@@ -171,7 +175,7 @@ docker compose logs -f
 3. Environnement de travail de Claude (depuis le jalon 4) : directement sur le Mac (Claude Code, app de bureau). Pour tester sans toucher à `data/`, lancer une 2e instance PocketBase sur une base vide dans un dossier temporaire (port 8091, superuser créé par `superuser upsert`, utilisateur créé via l'API) et un Vite de test (`PB_URL=http://127.0.0.1:8091 npx vite dev --port 5174 --strictPort --bypass-lock`). Le panneau navigateur de Claude bloque la caméra : le scan réel se teste sur le téléphone de Cédric.
 4. Commit : `git -c user.name="Cédric Mauguin" -c user.email="C3dr1c86@users.noreply.github.com" commit` (identité non enregistrée dans le dépôt).
 
-**Prochain jalon (6) — production :** Dockerfile multi-étapes (build du frontend → `pb_public`), `docker-compose.yml` avec `cloudflared` (aucun port publié), `.env.example` (dont `OFF_CONTACT`), README de déploiement sur le NAS Ugreen. Le service worker exige HTTPS : fourni par Cloudflare. Vérifier que `/service-worker.js` et `index.html` ne sont pas mis en cache trop longtemps par Cloudflare (sinon les mises à jour tardent).
+**Prochain jalon (7) — Recettes IA :** hook `pocketbase/pb_hooks/recettes.pb.js`, route `POST /api/recipes` (collection `users`), appel à l'API Anthropic côté serveur (clé `ANTHROPIC_API_KEY` et modèle `ANTHROPIC_MODEL` dans `.env` → `environment:` de `docker-compose.yml` + `.env.example` ; en dev, variables passées à `scripts/pocketbase-dev.sh`), priorité aux produits bientôt périmés, réponse JSON structurée validée côté serveur, page `/recettes` + onglet dans la barre du bas. Lire la doc à jour de l'API Anthropic (skill claude-api) avant d'écrire l'appel.
 
 **Tests PWA automatisés** (jalon 5) : le panneau navigateur de Claude refuse les service workers ; on pilote un Chrome headless isolé (`--headless=new --remote-debugging-port=9333 --user-data-dir=<dossier temporaire>`) via le protocole DevTools depuis un petit script Node (WebSocket natif), contre un PocketBase de test qui sert `web/build` (`--publicDir=web/build`), puis on coupe ce serveur pour tester le hors-ligne. `Page.getInstallabilityErrors` vérifie l'installabilité.
 
@@ -210,4 +214,11 @@ docker compose logs -f
 - **Ajout avec code-barres** : produit trouvé → nom/marque pré-remplis, et si on les modifie, le produit du catalogue est corrigé. Introuvable → saisie manuelle et le code est enregistré sur le produit (un produit de même nom sans code reçoit ce code ; un produit de même nom avec un autre code n'est pas réutilisé).
 - **Scanner** : html5-qrcode **épinglée en 2.3.8** (la 2.3.9, publiée en déc. 2026 après 3 ans et demi sans version, n'a pas été retenue par prudence), chargée par import dynamique (≈ 360 Ko seulement à l'ouverture du scanner), formats EAN-13/EAN-8/UPC-A/UPC-E, `BarcodeDetector` natif si disponible. La caméra s'éteint à la fermeture du composant. Saisie manuelle des chiffres toujours possible.
 - **Images produits** chargées directement depuis Open Food Facts (`referrerpolicy="no-referrer"`), en https uniquement.
-- À traiter au jalon 8 : restreindre `--origins` (CORS, `*` par défaut), vérifier la somme de contrôle du binaire PocketBase, exécuter le conteneur sans root.
+- **Production (jalon 6)** : image unique multi-étapes (Node seulement pour compiler) ; `docker-compose.yml` = `pocketbase` + `cloudflared` sur un réseau `interne`, **aucun `ports:`** ; le tunnel pointe vers `http://pocketbase:8090` ; tunnel **dédié** (pas celui de n8n) pour l'isolation. Images épinglées : `node:22-alpine` (build), `alpine:3.24`, `cloudflare/cloudflared:2026.11.2`.
+- **Binaire PocketBase vérifié** au build : sommes SHA-256 amd64/arm64 inscrites dans le `Dockerfile` (à mettre à jour avec `PB_VERSION`). Fait au jalon 6 plutôt qu'au 8.
+- **CORS** : `--origins=${APP_URL}` en production (fait au jalon 6). En dev, `*` (même origine via le proxy Vite de toute façon).
+- **Cache HTTP (`cache.pb.js`)** : `/_app/immutable/*` = 1 an `immutable` ; tout le reste de pb_public (`index.html`, `service-worker.js`, manifeste, icônes) = `no-cache` ; un fichier `/_app/…` absent renvoie un vrai 404 `no-store` (sinon repli SPA = index.html en 200, que Cloudflare garderait un an). Le dossier public est lu dans `$os.args` (`--publicDir`).
+- **Pas de Docker sur le Mac** : l'image n'a pas pu être construite localement ; chaque étape a été vérifiée à part (build propre depuis les seuls fichiers Git, sommes SHA-256, en-têtes de cache, `--origins`, YAML). Premier vrai build : sur le NAS.
+- **Déploiement** : pas de dépôt distant Git → copie par `rsync` (exclusions ancrées : `/data`, `/.bin`, `/.env`, `/web/build`, et les doublons iCloud `* 2*`).
+- **⚠️ iCloud** : `~/Documents` est synchronisé par iCloud, qui crée des doublons (`data 2.db-wal`, `… 2.js` dans node_modules). Conseillé à Cédric de déplacer le projet hors de Documents (non fait, sa décision).
+- À traiter au jalon 8 : conteneur sans root (attention aux droits du dossier `./data` monté sur le NAS), `--encryptionEnv` éventuel, en-têtes de sécurité (CSP : autoriser `images.openfoodfacts.org`), Cloudflare Access sur `/_/` (documenté dans le README, à vérifier).

@@ -1,0 +1,60 @@
+# ─────────────────────────────────────────────────────────────
+# PRODUCTION — Mon Garde-Manger sur le NAS
+#
+#   cp .env.example .env      # puis remplir .env
+#   docker compose up -d --build
+#
+# Deux conteneurs sur un réseau privé :
+#   - pocketbase  : l'application complète (API, base, admin, frontend)
+#   - cloudflared : le tunnel Cloudflare, SEULE porte d'entrée depuis Internet
+#
+# AUCUN port n'est publié sur le NAS : l'application n'est joignable
+# que par le tunnel (https://ton-domaine), jamais directement par l'IP du NAS.
+# ─────────────────────────────────────────────────────────────
+
+name: mon-garde-manger
+
+services:
+  pocketbase:
+    build:
+      context: .
+      target: production
+    image: mon-garde-manger:latest
+    restart: unless-stopped
+    # Même commande que l'image, avec en plus --origins : le navigateur
+    # n'accepte les appels à l'API que depuis l'adresse officielle de l'app (CORS).
+    command:
+      - /pb/pocketbase
+      - serve
+      - --http=0.0.0.0:8090
+      - --dir=/pb/pb_data
+      - --migrationsDir=/pb/pb_migrations
+      - --hooksDir=/pb/pb_hooks
+      - --publicDir=/pb/pb_public
+      - --origins=${APP_URL:?Renseigne APP_URL dans le fichier .env}
+    environment:
+      # Contact envoyé à Open Food Facts dans le User-Agent (facultatif).
+      OFF_CONTACT: ${OFF_CONTACT:-}
+    volumes:
+      # Base SQLite, fichiers et sauvegardes : à sauvegarder régulièrement.
+      - ./data/pb_data:/pb/pb_data
+    networks:
+      - interne
+    # Pas de « ports: » : volontaire (voir en-tête).
+
+  cloudflared:
+    # Version épinglée : on la met à jour volontairement.
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      # Jeton du tunnel (Cloudflare Zero Trust) : dans .env, jamais dans Git.
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Renseigne CLOUDFLARE_TUNNEL_TOKEN dans le fichier .env}
+    depends_on:
+      pocketbase:
+        condition: service_healthy
+    networks:
+      - interne
+
+networks:
+  interne: {}
