@@ -128,13 +128,6 @@
 </main>
 
 <style>
-	.retour {
-		display: inline-flex;
-		align-items: center;
-		min-height: var(--cible-tactile);
-		color: var(--couleur-primaire);
-		font-weight: 600;
-	}
 	h1 {
 		margin-bottom: 0.25rem;
 	}

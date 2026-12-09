@@ -86,6 +86,21 @@ Sans clé, tout le reste fonctionne ; la page Recettes indique qu'elle n'est pas
 Les produits déjà périmés ou à quantité 0 ne sont jamais proposés. Les dernières recettes
 restent lisibles sans réseau sur l'appareil (effacées à la déconnexion).
 
+### Importer une recette et voir ce qu'il manque
+
+Onglet **Recettes** → **Importer une recette** :
+
+- **Depuis un site** : colle le lien d'une recette (Marmiton, 750g, Cuisine AZ, Journal des
+  Femmes…) puis **Importer**. Le serveur lit la description de la recette que ces sites
+  publient pour les moteurs de recherche (sans IA, gratuit). Vérifie puis **Enregistrer**.
+- **Ou colle le texte** : titre, un ingrédient par ligne, les étapes.
+
+La recette affiche alors chaque ingrédient avec **En stock** (produit trouvé, quantité, date),
+**À acheter**, **Périmé** ou **De base** (sel, poivre, eau), et une liste de courses à copier.
+La comparaison se fait sur les noms (« 200 g de farine » retrouve « Farine T55 ») ; les
+quantités ne sont pas comparées. Si une association est fausse ou manquante, **Corriger**
+permet de choisir le bon produit (enregistré pour toute la famille).
+
 ### Installer l'application sur le téléphone (PWA)
 
 L'application s'installe comme une app (icône sur l'écran d'accueil, plein écran) et le
@@ -217,6 +232,8 @@ accessible normalement.
 - Limites de débit par adresse IP : 10 tentatives de connexion par minute, 5 demandes de
   recettes par minute (protège la facture de l'IA). L'adresse réelle vient de Cloudflare
   (`CF-Connecting-IP`), sûr ici puisque seul cloudflared parle à PocketBase.
+- Import de recettes : le serveur refuse les adresses locales (IP, localhost, .local, ports non
+  standard) pour qu'un lien ne puisse pas viser le NAS ; 20 imports par minute au plus.
 - Les clés (tunnel, IA) restent sur le serveur, jamais dans Git ni dans le navigateur.
 - GitHub Actions teste le démarrage de l'image (sans root, en-têtes, route protégée) avant de
   la publier.

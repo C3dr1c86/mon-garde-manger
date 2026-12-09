@@ -15,6 +15,12 @@
 		{ href: '/recettes', libelle: 'Recettes', icone: '🍲' }
 	];
 
+	/** L'onglet Recettes reste actif dans ses sous-pages (/recettes/…). */
+	function ongletActif(/** @type {string} */ href) {
+		const chemin = page.url.pathname;
+		return href === '/recettes' ? chemin === href || chemin.startsWith(href + '/') : chemin === href;
+	}
+
 	onMount(async () => {
 		// Réseau (en ligne / hors ligne) et mises à jour de l'application.
 		demarrerPwa();
@@ -64,7 +70,7 @@
 	<!-- Navigation en bas de l'écran : atteignable avec le pouce -->
 	<nav class="navigation" aria-label="Navigation principale">
 		{#each onglets as o (o.href)}
-			<a href={o.href} aria-current={page.url.pathname === o.href ? 'page' : undefined}>
+			<a href={o.href} aria-current={ongletActif(o.href) ? 'page' : undefined}>
 				<span aria-hidden="true">{o.icone}</span>
 				{o.libelle}
 			</a>

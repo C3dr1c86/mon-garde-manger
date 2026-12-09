@@ -1,6 +1,7 @@
 import { pb } from './pocketbase.js';
 import { effacerStock } from './horsligne.js';
 import { effacerRecettes } from './recettes.js';
+import { effacerMesRecettes } from './mesrecettes.js';
 
 /**
  * État de session réactif, partagé par toute l'application.
@@ -21,10 +22,11 @@ export const session = $state({
 pb.authStore.onChange(() => {
 	session.utilisateur = pb.authStore.isValid ? pb.authStore.record : null;
 	// Déconnexion (volontaire ou session révoquée) : on efface les copies locales
-	// (stock et dernières recettes).
+	// (stock, dernières idées de l'IA, mes recettes).
 	if (!pb.authStore.token) {
 		effacerStock();
 		effacerRecettes();
+		effacerMesRecettes();
 	}
 });
 

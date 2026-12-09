@@ -186,3 +186,12 @@ button.danger {
 	outline: 3px solid var(--couleur-primaire);
 	outline-offset: 2px;
 }
+
+/* Lien « ← Retour » en haut des pages de détail : grande cible tactile */
+.retour {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--cible-tactile);
+	color: var(--couleur-primaire);
+	font-weight: 600;
+}

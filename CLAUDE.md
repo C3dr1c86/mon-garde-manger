@@ -8,7 +8,8 @@ Application web **PWA mobile-first** pour gérer le contenu des placards de la m
 
 - produits avec quantité et date de péremption ;
 - scan de code-barres avec récupération automatique des infos produit (Open Food Facts) ;
-- suggestions de recettes à partir du stock (IA), en priorité avec les produits bientôt périmés.
+- suggestions de recettes à partir du stock (IA), en priorité avec les produits bientôt périmés ;
+- import de recettes (lien d'un site ou texte collé) et comparaison des ingrédients avec le stock.
 
 Usage personnel/familial, **auto-hébergé avec Docker**, exposé sur Internet **uniquement via Cloudflare Tunnel**.
 Interface **100 % en français**.
@@ -31,7 +32,8 @@ Navigateur ──HTTPS──▶ Cloudflare ──tunnel──▶ cloudflared ─
                                                               ├─ /                → app SvelteKit (fichiers statiques, pb_public)
                                                               ├─ /api/...         → API PocketBase (auth, données)
                                                               ├─ /api/off/:code   → hook : proxy Open Food Facts (jalon 4)
-                                                              └─ /api/recipes     → hook : appel IA (jalon 7)
+                                                              ├─ /api/recipes     → hook : appel IA (jalon 7)
+                                                              └─ /api/recipes/import → hook : lecture d'une recette sur un site (jalon 9)
 ```
 
 - SvelteKit en **SPA** (`adapter-static`, `fallback: 'index.html'`, `ssr = false`).
@@ -58,7 +60,7 @@ mon-garde-manger/
 ├── data/                      # (ignoré) pb_data : base SQLite et fichiers
 ├── pocketbase/
 │   ├── pb_migrations/         # schéma des collections + réglages de sécurité (limites de débit, IP Cloudflare), versionnés
-│   └── pb_hooks/              # code serveur : off.pb.js (/api/off/{code}) + off_outils.js (require), recettes.pb.js (POST /api/recipes) + recettes_outils.js, cache.pb.js (en-têtes Cache-Control), securite.pb.js (en-têtes de sécurité)
+│   └── pb_hooks/              # code serveur : off.pb.js (/api/off/{code}) + off_outils.js (require), recettes.pb.js (POST /api/recipes) + recettes_outils.js, import.pb.js (POST /api/recipes/import) + import_outils.js, cache.pb.js (en-têtes Cache-Control), securite.pb.js (en-têtes de sécurité)
 └── web/                       # SvelteKit 3 / Svelte 5 (runes), JavaScript
     ├── static/                # manifest.json, favicon.svg, icons/ (192, 512, maskable, apple-touch)
     └── src/
@@ -75,6 +77,8 @@ mon-garde-manger/
         │   ├── horsligne.js         # copie locale du dernier stock (localStorage), effacée à la déconnexion
         │   ├── pwa.svelte.js        # état en ligne/hors ligne + « Nouvelle version disponible »
         │   ├── recettes.js          # demanderRecettes (POST /api/recipes), copie locale des dernières recettes (+ recettes.test.js)
+        │   ├── mesrecettes.js       # « Mes recettes » (collection recipes), import par lien, copie hors ligne
+        │   ├── correspondance.js    # ingrédients ↔ stock, sans IA (+ correspondance.test.js ; import_outils.test.js teste le hook)
         │   └── components/          # BadgePeremption, ChampsArticle (formulaire partagé), Scanner (caméra), AvisCopie (avis hors ligne)
         └── routes/
             ├── +layout.js           # SPA (ssr = false) + garde de route → /connexion
@@ -83,7 +87,7 @@ mon-garde-manger/
             ├── +page.js/.svelte     # liste du stock : tri, badges, filtres, recherche
             ├── ajouter/             # (hors ligne : page d'erreur explicite) ajout : code-barres (scan ou saisie) → fiche pré-remplie, ou saisie manuelle
             ├── article/[id]/        # détail : −1/+1, modifier, supprimer (confirmation en 2 temps)
-            ├── recettes/            # idées de recettes par IA (personnes, envie), dernières recettes lisibles hors ligne
+            ├── recettes/            # Mes recettes (liste + « X sur Y en stock ») ; idees/ = IA ; importer/ = lien ou texte ; [id]/ = comparaison avec le stock
             └── connexion/           # page de connexion
 ```
 
@@ -106,6 +110,11 @@ Conventions frontend : JavaScript (pas TypeScript), imports internes via `#lib/.
 - `expiry_date` (date)
 - `location` (choix : `placard`, `frigo`, `congelateur`, `cave`, `autre`)
 - `notes` (texte)
+
+**recipes** — recettes importées (partagées par la famille)
+- `title` (texte, requis), `source_url` (URL), `servings` (texte)
+- `ingredients` (JSON : `[{ texte, produit }]`, `produit` = `''` automatique, id d'un produit, ou `'-'` « pas en stock »)
+- `steps` (JSON : liste de textes)
 
 **users** — collection d'authentification PocketBase.
 
@@ -135,6 +144,7 @@ Jalons :
 6. Dockerfiles de production, `docker-compose.yml` avec cloudflared, `.env.example`, README de déploiement
 7. Page Recettes via IA (priorité aux produits bientôt périmés, réponse JSON structurée, appel côté serveur)
 8. Relecture globale (bugs, sécurité, accessibilité)
+9. Import de recettes + comparaison avec le stock
 
 ## Commandes utiles
 
@@ -174,7 +184,8 @@ docker compose logs -f
 | 5. PWA | ✅ validé | `bc03837`, `f07d0ab` (proxy Vite) |
 | 6. Production Docker + cloudflared | ✅ validé (déployé sur le NAS par Projet UGOS, testé sur iPhone : installation, scanner, hors ligne) | `c2d0ff9` → `12a8027`, tag `v1.0.0` |
 | 7. Recettes IA | ✅ validé sous réserve (testé avec un faux serveur Anthropic ; **essai avec une vraie clé à faire** quand Cédric aura du crédit) | `516f228`, tag `v1.1.0` |
-| 8. Relecture globale | 🧪 à valider (déploiement v1.2.0 sur le NAS + Cloudflare Access) | (voir `git log`) |
+| 8. Relecture globale | 🧪 à valider (déploiement sur le NAS + Cloudflare Access ; v1.2.0 non publiée : test CI cassé, corrigé en v1.2.1) | `903208e`, `02f9447` |
+| 9. Import de recettes + comparaison au stock | 🧪 à valider | tag `v1.3.0` (voir `git log`) |
 
 **Pour reprendre une session :**
 1. Lire ce fichier, puis `git log --oneline` dans `~/Documents/claude/mon-garde-manger`.
@@ -240,3 +251,8 @@ docker compose logs -f
 - **Cloudflare Access** (à faire par Cédric, documenté dans le README) : une application avec deux chemins, `_/` et `api/collections/_superusers` (sinon la connexion superuser reste attaquable par l'API).
 - **Corrections du jalon 8** : adresse de retour refusant `\` (open redirect), double appui sur −1/+1 ignoré pendant l'enregistrement, focus sur « Idées proposées » après une recherche de recettes (le titre n'existait pas encore au moment du focus).
 - **Non retenu** : `--encryptionEnv` (chiffre seulement les réglages, ex. mot de passe SMTP : rien de sensible aujourd'hui ; ajouterait une clé de plus à ne pas perdre).
+- **Test CI de l'image** : `docker top` exige la colonne `pid` (`-eo pid,uid,comm`) ; le dossier de test appartient à l'UID 10001 → `sudo stat`. Les échecs sont écrits en `::error::` (annotations lisibles sans connexion via l'API publique `check-runs/{id}/annotations`, les journaux demandent une connexion).
+- **Jalon 9 — import de recettes sans IA** : `POST /api/recipes/import { url }` (collection `users`, 20/min) télécharge la page (15 s) et lit le bloc JSON-LD schema.org `Recipe` (tableaux, `@graph`, `HowToSection`, entités HTML) ; renvoie seulement `{ titre, portions, ingredients, etapes, source_url }`. Testé sur Marmiton, 750g, Journal des Femmes, Cuisine AZ. 422 si aucune recette, 502 si le site refuse. **Anti-SSRF** (`adresseAutorisee`) : http(s) seulement, pas d'IP en chiffres, de nom sans point, de domaine local (.local, .lan, .home…), de port autre que 80/443, ni d'identifiants dans l'URL. Limite connue : un nom de domaine public qui pointerait vers une IP locale n'est pas détecté (le JSVM ne permet pas de résoudre le DNS avant l'appel) ; risque faible, la réponse n'est jamais renvoyée brute.
+- **Rien n'est enregistré par l'import** : le formulaire est pré-rempli et modifiable ; l'enregistrement passe par le SDK (collection `recipes`). La saisie par texte collé (une ligne par ingrédient/étape) n'utilise pas le serveur.
+- **Comparaison au stock dans le navigateur** (`correspondance.js`) : mots normalisés (accents, casse, « œ », pluriel s/x, petits mots et quantités retirés) ; un produit correspond si le **premier mot important de son nom** est dans la ligne ; à égalité, le plus de mots communs puis la date la plus proche. Statuts : En stock, Périmé (seulement des articles périmés), À acheter, De base (sel, poivre, eau). Quantités non comparées. Corrections manuelles enregistrées dans `ingredients[i].produit` (pour toute la famille). « Copier la liste de courses » (presse-papiers).
+- **Onglet Recettes** : `/recettes` = Mes recettes ; idées IA déplacées en `/recettes/idees` ; l'onglet reste actif dans les sous-pages. Copie hors ligne `garde-manger:mes-recettes`, effacée à la déconnexion. Style `.retour` devenu global (`app.css`).

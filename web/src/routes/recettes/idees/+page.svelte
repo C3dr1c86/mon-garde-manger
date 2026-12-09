@@ -39,7 +39,8 @@
 </script>
 
 <main>
-	<h1>Recettes</h1>
+	<a href="/recettes" class="retour">← Mes recettes</a>
+	<h1>Idées par l’IA</h1>
 	<p class="intro">
 		Des idées de plats avec ce qu'il y a dans tes placards, en commençant par les produits qui périment bientôt.
 	</p>
