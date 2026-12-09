@@ -28,9 +28,12 @@
 	let message = $state('');
 	let enCours = $state(false);
 	let confirmerSuppression = $state(false);
+	let quantiteEnCours = $state(false); // évite qu'un double appui sur −1 ne compte qu'une fois
 
 	/** Bouton −1 / +1 : enregistré immédiatement, sans passer par « Enregistrer ». */
 	async function ajusterQuantite(/** @type {number} */ delta) {
+		if (quantiteEnCours) return;
+		quantiteEnCours = true;
 		erreur = '';
 		const nouvelle = Math.max(0, Number(saisie.quantity) + delta);
 		try {
@@ -39,6 +42,8 @@
 			message = nouvelle === 0 ? 'Épuisé. Tu peux supprimer l’article.' : `Il reste ${formaterQuantite(nouvelle, saisie.unit)}.`;
 		} catch (e) {
 			erreur = messageErreur(e);
+		} finally {
+			quantiteEnCours = false;
 		}
 	}
 

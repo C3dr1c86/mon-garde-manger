@@ -48,6 +48,8 @@ mon-garde-manger/
 ├── docker-compose.yml         # PRODUCTION : pocketbase + cloudflared, aucun port publié
 ├── docker-compose-ugos.yml    # même chose pour un « Projet » Docker UGOS (à coller, valeurs à remplacer, sans .env ni build)
 ├── docker-compose.dev.yml     # dev : pocketbase + web (Vite)
+├── docker/demarrage.sh        # ENTRYPOINT : chown de /pb/pb_data puis su-exec → PocketBase sans root
+├── docker/test-image.sh       # test de démarrage de l'image (lancé par GitHub Actions avant publication)
 ├── .env.example               # APP_URL, CLOUDFLARE_TUNNEL_TOKEN, OFF_CONTACT, ANTHROPIC_API_KEY, ANTHROPIC_MODEL
 ├── .github/workflows/docker-build.yml  # tag v*.*.* → image ghcr.io/c3dr1c86/mon-garde-manger
 ├── scripts/pocketbase-dev.sh  # PocketBase en dev sans Docker (lit ANTHROPIC_* dans .env)
@@ -55,8 +57,8 @@ mon-garde-manger/
 ├── .bin/                      # (ignoré) binaire PocketBase local
 ├── data/                      # (ignoré) pb_data : base SQLite et fichiers
 ├── pocketbase/
-│   ├── pb_migrations/         # schéma des collections, versionné
-│   └── pb_hooks/              # code serveur : off.pb.js (/api/off/{code}) + off_outils.js (require), recettes.pb.js (POST /api/recipes) + recettes_outils.js, cache.pb.js (en-têtes Cache-Control)
+│   ├── pb_migrations/         # schéma des collections + réglages de sécurité (limites de débit, IP Cloudflare), versionnés
+│   └── pb_hooks/              # code serveur : off.pb.js (/api/off/{code}) + off_outils.js (require), recettes.pb.js (POST /api/recipes) + recettes_outils.js, cache.pb.js (en-têtes Cache-Control), securite.pb.js (en-têtes de sécurité)
 └── web/                       # SvelteKit 3 / Svelte 5 (runes), JavaScript
     ├── static/                # manifest.json, favicon.svg, icons/ (192, 512, maskable, apple-touch)
     └── src/
@@ -171,8 +173,8 @@ docker compose logs -f
 | 4. Scanner + Open Food Facts | ✅ validé | `12f2ae3` |
 | 5. PWA | ✅ validé | `bc03837`, `f07d0ab` (proxy Vite) |
 | 6. Production Docker + cloudflared | ✅ validé (déployé sur le NAS par Projet UGOS, testé sur iPhone : installation, scanner, hors ligne) | `c2d0ff9` → `12a8027`, tag `v1.0.0` |
-| 7. Recettes IA | 🧪 à valider | (voir `git log`) |
-| 8. Relecture globale | à faire | |
+| 7. Recettes IA | ✅ validé sous réserve (testé avec un faux serveur Anthropic ; **essai avec une vraie clé à faire** quand Cédric aura du crédit) | `516f228`, tag `v1.1.0` |
+| 8. Relecture globale | 🧪 à valider (déploiement v1.2.0 sur le NAS + Cloudflare Access) | (voir `git log`) |
 
 **Pour reprendre une session :**
 1. Lire ce fichier, puis `git log --oneline` dans `~/Documents/claude/mon-garde-manger`.
@@ -181,7 +183,7 @@ docker compose logs -f
 4. Commit : `git -c user.name="Cédric Mauguin" -c user.email="C3dr1c86@users.noreply.github.com" commit` (identité non enregistrée dans le dépôt).
 5. Envoi : `git push` (remote SSH `git@github.com:C3dr1c86/mon-garde-manger.git`, clé dédiée `~/.ssh/id_ed25519_github` déclarée sur GitHub). Nouvelle version déployable : `git tag vX.Y.Z && git push origin vX.Y.Z` → GitHub Actions publie l'image (publique) sur ghcr.io. `v1.0.0` = jalon 6.
 
-**Jalon 7 en attente de validation :** tester avec une vraie clé (`.env` sur le Mac, puis projet UGOS après le tag). Ensuite jalon 8 (relecture globale).
+**Reste à faire pour le jalon 7 :** premier essai avec une vraie clé Anthropic (`.env` sur le Mac, puis projet UGOS). En cas d'échec, lire le détail dans les journaux du conteneur (« Erreur de l'API Anthropic ») et corriger `recettes_outils.js`.
 
 **Tests PWA automatisés** (jalon 5) : le panneau navigateur de Claude refuse les service workers ; on pilote un Chrome headless isolé (`--headless=new --remote-debugging-port=9333 --user-data-dir=<dossier temporaire>`) via le protocole DevTools depuis un petit script Node (WebSocket natif), contre un PocketBase de test qui sert `web/build` (`--publicDir=web/build`), puis on coupe ce serveur pour tester le hors-ligne. `Page.getInstallabilityErrors` vérifie l'installabilité.
 
@@ -231,4 +233,10 @@ docker compose logs -f
 - **Déploiement comme le projet inventaire** : dépôt GitHub public `C3dr1c86/mon-garde-manger` ; un tag `v*.*.*` déclenche `.github/workflows/docker-build.yml`, qui publie `ghcr.io/c3dr1c86/mon-garde-manger:latest` (amd64) ; le NAS fait `git clone` puis `git pull && docker compose pull && docker compose up -d`. `build:` reste dans le compose en secours (`--build`). `.env` et `data/` restent sur le NAS, hors Git.
 - **NAS = Projet Docker UGOS** (méthode de Cédric, comme l'inventaire) : `docker-compose-ugos.yml` collé dans UGOS, image ghcr.io, volume absolu `"/volume1/docker/mon garde manger/data/pb_data"` (espaces → guillemets), `container_name` fixes (`garde-manger-pocketbase`, `garde-manger-cloudflared`). Valeurs secrètes remplacées dans UGOS seulement (placeholders dans Git). Garder ce fichier aligné avec `docker-compose.yml`.
 - **⚠️ iCloud** : `~/Documents` est synchronisé par iCloud, qui crée des doublons (`data 2.db-wal`, `… 2.js` dans node_modules). Conseillé à Cédric de déplacer le projet hors de Documents (non fait, sa décision).
-- À traiter au jalon 8 : conteneur sans root (attention aux droits du dossier `./data` monté sur le NAS), `--encryptionEnv` éventuel, en-têtes de sécurité (CSP : autoriser `images.openfoodfacts.org`), Cloudflare Access sur `/_/` (documenté dans le README, à vérifier).
+- **Jalon 8 — conteneur sans root** : `ENTRYPOINT docker/demarrage.sh` (démarre en root seulement pour `chown -R` de `/pb/pb_data` si un fichier n'appartient pas à `pocketbase`, puis `exec su-exec pocketbase`) ; utilisateur `pocketbase` UID/GID 10001 (aucun compte du NAS). Reprend sans intervention les données créées en root par les versions ≤ 1.1.0. Compose : `no-new-privileges`, `cap_drop: ALL`, `cap_add` CHOWN/SETUID/SETGID/DAC_OVERRIDE pour pocketbase (rien pour cloudflared). Le `command:` de Compose est passé à l'ENTRYPOINT. Pas de `read_only` (non testable sans Docker sur le Mac).
+- **Test de l'image en CI** : `.github/workflows/docker-build.yml` construit (`load: true`), lance `docker/test-image.sh` (healthy, UID 10001, données root reprises, en-têtes, 401 sur /api/recipes), puis publie. Une image cassée n'est jamais publiée. C'est le seul test Docker possible (pas de Docker sur le Mac).
+- **CSP** : dans l'app (`kit.csp`, mode `hash`, dans `web/vite.config.js`) → balise `<meta>` avec l'empreinte du script de démarrage de SvelteKit ; `img-src` = self, data:, blob:, `images.openfoodfacts.org`, `static.openfoodfacts.org` ; `connect-src 'self'` ; `style-src 'unsafe-inline'` (attributs style de Svelte et html5-qrcode). `securite.pb.js` ajoute en en-tête ce qu'une `<meta>` ne peut pas porter : `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`, `Permissions-Policy` (caméra = self), HSTS 180 j (sans includeSubDomains : autres sous-domaines de laboguin.com). Pas de CSP ajoutée sur `/_/` (l'admin a la sienne).
+- **Limites de débit + IP réelle** (migration `1796800000_reglages_securite.js`) : `trustedProxy.headers = ['CF-Connecting-IP']` (sûr car seul cloudflared joint PocketBase) ; règles `*:auth` 10/60 s, `POST /api/recipes` 5/60 s, `*:create` 30/10 s, `/api/` 300/10 s. 429 traduit dans `messageErreur`. Testé.
+- **Cloudflare Access** (à faire par Cédric, documenté dans le README) : une application avec deux chemins, `_/` et `api/collections/_superusers` (sinon la connexion superuser reste attaquable par l'API).
+- **Corrections du jalon 8** : adresse de retour refusant `\` (open redirect), double appui sur −1/+1 ignoré pendant l'enregistrement, focus sur « Idées proposées » après une recherche de recettes (le titre n'existait pas encore au moment du focus).
+- **Non retenu** : `--encryptionEnv` (chiffre seulement les réglages, ex. mot de passe SMTP : rien de sensible aujourd'hui ; ajouterait une clé de plus à ne pas perdre).

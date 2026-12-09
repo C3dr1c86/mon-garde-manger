@@ -12,10 +12,11 @@
 	 * Adresse où revenir après la connexion.
 	 * On n'accepte qu'un chemin interne (« /… » mais pas « //… ») pour éviter
 	 * qu'un lien piégé ne redirige vers un autre site (« open redirect »).
+	 * Les « \ » sont refusés aussi : les navigateurs lisent « /\site.com » comme « //site.com ».
 	 */
 	function adresseDeRetour() {
 		const retour = page.url.searchParams.get('retour') ?? '/';
-		return retour.startsWith('/') && !retour.startsWith('//') ? retour : '/';
+		return retour.startsWith('/') && !retour.startsWith('//') && !retour.includes('\\') ? retour : '/';
 	}
 
 	/** @param {SubmitEvent} evenement */

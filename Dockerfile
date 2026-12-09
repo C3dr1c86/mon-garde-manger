@@ -37,10 +37,15 @@ ARG PB_SHA256_ARM64=d22c66ceb67ca92b7d767f36d826e848a276bcfa3c197ead20bf87c42208
 ARG TARGETARCH
 
 # ca-certificates : nécessaire pour les appels HTTPS sortants (Open Food Facts, API IA).
+# su-exec : minuscule outil (≈ 10 Ko) qui lance PocketBase sous un utilisateur sans
+# droits root (voir docker/demarrage.sh).
+# Utilisateur « pocketbase » (UID 10001, ne correspond à aucun compte du NAS).
 # Le binaire téléchargé est comparé à la somme SHA-256 attendue : s'il a été modifié
 # (téléchargement corrompu ou piégé), le build s'arrête.
 RUN set -eu \
- && apk add --no-cache ca-certificates \
+ && apk add --no-cache ca-certificates su-exec \
+ && addgroup -S -g 10001 pocketbase \
+ && adduser -S -D -H -u 10001 -G pocketbase -s /sbin/nologin pocketbase \
  && apk add --no-cache --virtual .outils unzip wget \
  && case "${TARGETARCH}" in \
       amd64) SHA="${PB_SHA256_AMD64}" ;; \
@@ -56,6 +61,11 @@ RUN set -eu \
 # Migrations (schéma des collections) et hooks (code serveur) versionnés dans Git.
 COPY pocketbase/pb_migrations /pb/pb_migrations
 COPY pocketbase/pb_hooks /pb/pb_hooks
+
+# Script de démarrage : prépare le dossier des données puis lance PocketBase
+# SANS les droits root. La commande (CMD ou « command: » de Compose) lui est passée.
+COPY --chmod=755 docker/demarrage.sh /usr/local/bin/demarrage.sh
+ENTRYPOINT ["/usr/local/bin/demarrage.sh"]
 
 EXPOSE 8090
 

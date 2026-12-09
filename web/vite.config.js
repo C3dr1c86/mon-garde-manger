@@ -27,7 +27,40 @@ export default defineConfig({
 			// que PocketBase servira lui-même en production (dossier pb_public).
 			// `fallback` : toute URL inconnue renvoie index.html, et le routeur
 			// SvelteKit affiche la bonne page côté navigateur.
-			adapter: adapter({ fallback: 'index.html' })
+			adapter: adapter({ fallback: 'index.html' }),
+
+			// Politique de sécurité du contenu (CSP) : le navigateur refuse tout script,
+			// toute image ou toute connexion qui ne vient pas des sources listées ici.
+			// Protège contre l'injection de code (XSS) : même si un texte piégé
+			// arrivait dans la page, il ne pourrait ni exécuter de script externe
+			// ni envoyer des données ailleurs.
+			// mode 'hash' : SvelteKit ajoute l'empreinte de SON script de démarrage
+			// (écrit dans index.html) et place la politique dans une balise <meta>.
+			// Les en-têtes qui ne peuvent pas aller dans <meta> (frame-ancestors…)
+			// sont ajoutés par PocketBase (pocketbase/pb_hooks/cache.pb.js).
+			csp: {
+				mode: 'hash',
+				directives: {
+					'default-src': ['self'],
+					'script-src': ['self'],
+					// 'unsafe-inline' pour les styles seulement : attributs style= de Svelte
+					// et du scanner (sans risque d'exécution de code).
+					'style-src': ['self', 'unsafe-inline'],
+					// Photos des produits : Open Food Facts uniquement.
+					// data: et blob: : images générées par le scanner.
+					'img-src': ['self', 'data:', 'blob:', 'https://images.openfoodfacts.org', 'https://static.openfoodfacts.org'],
+					'media-src': ['self', 'blob:'],
+					// L'application ne parle qu'à son propre serveur (l'IA et Open Food
+					// Facts sont appelés par le serveur, jamais par le navigateur).
+					'connect-src': ['self'],
+					'worker-src': ['self'],
+					'manifest-src': ['self'],
+					'font-src': ['self'],
+					'object-src': ['none'],
+					'base-uri': ['self'],
+					'form-action': ['self']
+				}
+			}
 		})
 	],
 

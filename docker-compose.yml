@@ -46,6 +46,19 @@ services:
     volumes:
       # Base SQLite, fichiers et sauvegardes : à sauvegarder régulièrement.
       - ./data/pb_data:/pb/pb_data
+    # Durcissement : aucun privilège superflu. Le script de démarrage a seulement
+    # besoin de CHOWN (donner le dossier des données à l'utilisateur pocketbase),
+    # SETUID/SETGID (passer à cet utilisateur) et DAC_OVERRIDE (lire ce dossier) ;
+    # PocketBase, lui, tourne ensuite sans aucun droit root.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
     networks:
       - interne
     # Pas de « ports: » : volontaire (voir en-tête).
@@ -58,6 +71,11 @@ services:
     environment:
       # Jeton du tunnel (Cloudflare Zero Trust) : dans .env, jamais dans Git.
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Renseigne CLOUDFLARE_TUNNEL_TOKEN dans le fichier .env}
+    # cloudflared tourne déjà sans root et n'a besoin d'aucun privilège.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     depends_on:
       pocketbase:
         condition: service_healthy

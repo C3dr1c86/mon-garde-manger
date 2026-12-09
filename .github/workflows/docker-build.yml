@@ -41,6 +41,23 @@ jobs:
 
       - uses: docker/setup-buildx-action@v3
 
+      # 1. Construction seule, puis test de démarrage : une image qui ne démarre
+      #    pas (ou qui tournerait en root) n'est jamais publiée.
+      - name: Construction pour le test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: production
+          platforms: linux/amd64
+          load: true
+          tags: mon-garde-manger:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Test de démarrage de l'image
+        run: ./docker/test-image.sh mon-garde-manger:test
+
+      # 2. Publication (reprend le cache : pas de seconde compilation).
       - name: Construction et publication (amd64, comme le NAS)
         uses: docker/build-push-action@v6
         with:

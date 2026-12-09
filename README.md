@@ -188,8 +188,38 @@ installe l'application (voir plus haut). Le scanner fonctionne directement : le 
 
 L'interface `/_/` est protégée par mot de passe, mais elle est visible depuis Internet.
 Pour la réserver à toi seul : Zero Trust → **Access → Applications → Add → Self-hosted**,
-domaine `garde-manger.ton-domaine.fr`, chemin **`_/`**, règle « Emails : ton adresse ».
-Cloudflare demandera alors un code envoyé par e-mail avant même d'afficher la page.
+avec **deux** adresses dans la même application :
+
+| Domaine | Chemin |
+|---|---|
+| `garde-manger.ton-domaine.fr` | `_/` |
+| `garde-manger.ton-domaine.fr` | `api/collections/_superusers` |
+
+Règle : « Emails : ton adresse ». Cloudflare demandera alors un code envoyé par e-mail avant
+même d'afficher la page. Le 2e chemin ferme aussi la connexion administrateur par l'API
+(sinon on pourrait essayer des mots de passe sans passer par la page `/_/`) ; les comptes de
+la famille ne sont pas concernés.
+
+**Vérifier** : dans une fenêtre de navigation privée, `https://garde-manger.ton-domaine.fr/_/`
+doit afficher la page Cloudflare (demande d'e-mail), et l'application elle-même doit rester
+accessible normalement.
+
+### Sécurité en place
+
+- Aucun port ouvert sur le NAS : seul le tunnel Cloudflare atteint l'application.
+- PocketBase tourne **sans les droits root** (utilisateur `pocketbase`, UID 10001) ; au
+  démarrage, le conteneur donne le dossier des données à cet utilisateur (y compris les
+  données créées par les versions précédentes : rien à faire de ton côté).
+- Conteneurs sans privilèges superflus (`cap_drop: ALL`, `no-new-privileges`).
+- En-têtes de sécurité : CSP (scripts de l'app uniquement, images d'Open Food Facts
+  seulement, aucune connexion vers un autre site), interdiction d'afficher l'app dans un cadre,
+  caméra réservée à l'app.
+- Limites de débit par adresse IP : 10 tentatives de connexion par minute, 5 demandes de
+  recettes par minute (protège la facture de l'IA). L'adresse réelle vient de Cloudflare
+  (`CF-Connecting-IP`), sûr ici puisque seul cloudflared parle à PocketBase.
+- Les clés (tunnel, IA) restent sur le serveur, jamais dans Git ni dans le navigateur.
+- GitHub Actions teste le démarrage de l'image (sans root, en-têtes, route protégée) avant de
+  la publier.
 
 ### Mettre à jour l'application
 
@@ -207,6 +237,9 @@ Comme pour l'inventaire, l'image Docker est construite par **GitHub Actions** et
      (UGOS retélécharge l'image `latest`) ; ou en SSH :
      `sudo docker pull ghcr.io/c3dr1c86/mon-garde-manger:latest` puis redéployer le projet ;
    - **variante git** : `cd ~/docker/mon-garde-manger && git pull && sudo docker compose pull && sudo docker compose up -d`.
+
+Si `docker-compose-ugos.yml` a changé dans la version (nouvelles options, nouvelles
+variables), recolle-le dans le projet UGOS en remettant tes valeurs **À REMPLACER**.
 
 Les téléphones affichent « Nouvelle version disponible → Mettre à jour » à leur prochaine ouverture.
 Les données (`./data`) ne sont jamais touchées par une mise à jour.

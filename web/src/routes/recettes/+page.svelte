@@ -25,14 +25,16 @@
 		enCours = true;
 		try {
 			resultat = await demanderRecettes(Number(personnes) || 2, envie);
-			// Le focus va sur le titre des résultats : un lecteur d'écran les annonce.
-			await tick();
-			titreResultats?.focus();
 		} catch (e) {
 			erreur = messageErreur(e);
-		} finally {
 			enCours = false;
+			return;
 		}
+		enCours = false;
+		// Le focus va sur le titre des résultats : un lecteur d'écran les annonce.
+		// (tick : attendre que le titre soit affiché, il n'existe pas pendant la recherche.)
+		await tick();
+		titreResultats?.focus();
 	}
 </script>
 

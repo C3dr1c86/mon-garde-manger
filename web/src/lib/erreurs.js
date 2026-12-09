@@ -40,6 +40,8 @@ export function messageErreur(erreur) {
 	if (e?.status === 0) return 'Serveur injoignable. Vérifie ta connexion Internet.';
 	if (e?.status === 401 || e?.status === 403) return "Tu n'as pas accès à cette action. Reconnecte-toi.";
 	if (e?.status === 404) return "Cet élément n'existe plus.";
+	// Limite de débit du serveur (voir la migration « reglages_securite »).
+	if (e?.status === 429) return 'Trop de demandes en peu de temps. Patiente une minute puis réessaie.';
 
 	// Erreurs de validation champ par champ.
 	const champs = e?.response?.data;
